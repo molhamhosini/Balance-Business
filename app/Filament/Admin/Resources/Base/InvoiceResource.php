@@ -452,21 +452,24 @@ abstract class InvoiceResource extends Resource
     }
 
     /** Send the posted sales document to the customer: email (saved address) or WhatsApp (saved phone). */
-    /** Print or download the invoice in one language: Arabic or English, never mixed. */
-    public static function printActions(): \Filament\Actions\ActionGroup
+    /** Print or download the invoice in one language: Arabic or English, never mixed. Two menus: Print and Download PDF. */
+    public static function printActions(): array
     {
-        $actions = [];
+        $print = $pdf = [];
         foreach (\App\Support\InvoiceText::LANGS as $lang => $name) {
-            $actions[] = Action::make('print_'.$lang)->label(__('Print').' — '.$name)->icon('heroicon-o-printer')
+            $print[] = Action::make('print_'.$lang)->label($name)->icon('heroicon-o-printer')
                 ->url(fn (Invoice $record) => route('invoice.print', [$record, 'lang' => $lang]))->openUrlInNewTab();
-            $actions[] = Action::make('pdf_'.$lang)->label(__('Download PDF').' — '.$name)->icon('heroicon-o-document-arrow-down')
+            $pdf[] = Action::make('pdf_'.$lang)->label($name)->icon('heroicon-o-document-arrow-down')
                 // a Livewire download: a plain link would be opened with SPA navigation and fail on a PDF
                 ->action(fn (Invoice $record) => response()->streamDownload(
                     fn () => print (\App\Services\Documents\InvoiceExport::invoicePdf($record, $lang)),
                     \App\Services\Documents\InvoiceExport::fileName($record, 'pdf', $lang), ['Content-Type' => 'application/pdf']));
         }
 
-        return \Filament\Actions\ActionGroup::make($actions)->label(__('Print'))->icon('heroicon-o-printer')->button()->color('gray');
+        return [
+            \Filament\Actions\ActionGroup::make($print)->label(__('Print'))->icon('heroicon-o-printer')->button()->color('gray'),
+            \Filament\Actions\ActionGroup::make($pdf)->label(__('Download PDF'))->icon('heroicon-o-document-arrow-down')->button()->color('gray'),
+        ];
     }
 
     public static function sendActions(): \Filament\Actions\ActionGroup
