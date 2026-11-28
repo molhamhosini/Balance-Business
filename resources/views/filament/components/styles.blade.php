@@ -53,4 +53,10 @@
   .fi-main-ctn{margin:0!important;padding:0!important}
   .fi-main{max-width:none!important;padding:0!important}
 }
+/* page title (e.g. "Sales invoice INV-2026-00004") stays on one line; the buttons wrap below it when space is short */
+@media (min-width:768px){ .fi-header{flex-wrap:wrap;row-gap:.75rem} }
+.fi-header-heading{white-space:nowrap}
+.fi-header .fi-ac{flex-wrap:wrap}
+.fi-header > .shrink-0{flex-shrink:1;min-width:0;max-width:100%}
+.fi-breadcrumbs li{white-space:nowrap}
 </style>
