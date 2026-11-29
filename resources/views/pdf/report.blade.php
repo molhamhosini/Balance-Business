@@ -48,7 +48,7 @@
 <htmlpagefooter name="foot">
     <table class="foot"><tr>
         <td style="text-align:{{ $start }}">{{ $company }} · {{ $title }}</td>
-        <td style="text-align:center">{{ __('Printed on') }} {{ \App\Support\ReportPdf::ltrDates(now()->format('Y-m-d H:i')) }}@if (auth()->user()) — {{ auth()->user()->name }}@php($role = \App\Support\InvoiceText::roleLabel(auth()->user(), app()->getLocale()))@if ($role && $role !== auth()->user()->name) ({{ $role }})@endif @endif</td>
+        <td style="text-align:center">{{ __('Printed on') }} {{ \App\Support\ReportPdf::ltrDates(now()->format('Y-m-d H:i')) }}@if (auth()->user())@php($uname = auth()->user()->displayName())@php($role = \App\Support\InvoiceText::roleLabel(auth()->user(), app()->getLocale())) — {{ $uname }}@if ($role && $role !== $uname) ({{ $role }})@endif @endif</td>
         <td style="text-align:{{ $end }}">{{ __('Page') }} {PAGENO} / {nbpg}</td>
     </tr></table>
 </htmlpagefooter>

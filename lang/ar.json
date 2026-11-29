@@ -901,5 +901,6 @@
     "The trade license of :p expires on :d (in :n days).": "تنتهي الرخصة التجارية لـ :p بتاريخ :d (بعد :n يوماً).",
     "Trade licenses to renew": "رخص تجارية منتهية أو قاربت على الانتهاء",
     "Expired :n days ago": "منتهية منذ :n يوماً",
-    "Expires in :n days": "تنتهي بعد :n يوماً"
+    "Expires in :n days": "تنتهي بعد :n يوماً",
+    "Shown on English documents (Printed by).": "يظهر في المستندات الإنجليزية (طُبعت بواسطة)."
 }

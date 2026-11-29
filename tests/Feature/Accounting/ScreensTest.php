@@ -252,6 +252,9 @@ class ScreensTest extends AccountingTestCase
         $this->actingAs($u);
         $this->assertStringStartsWith('طُبعت بواسطة: Sara (مدخل بيانات) · ', \App\Support\InvoiceText::printedBy('ar'));
         $this->assertStringStartsWith('Printed by: Sara (Data entry) · ', \App\Support\InvoiceText::printedBy('en'));
+        $u->update(['name' => 'سارة', 'name_en' => 'Sara A.']);
+        $this->assertStringStartsWith('طُبعت بواسطة: سارة (مدخل بيانات)', \App\Support\InvoiceText::printedBy('ar'));
+        $this->assertStringStartsWith('Printed by: Sara A. (Data entry)', \App\Support\InvoiceText::printedBy('en'));
     }
 
     public function test_pdf_rows_get_section_total_and_grand_styles(): void

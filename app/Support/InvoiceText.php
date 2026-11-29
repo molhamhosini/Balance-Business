@@ -35,7 +35,9 @@ class InvoiceText
         $lang = static::lang($lang);
         $role = static::roleLabel($user, $lang);
 
-        return static::labels($lang)['printed_by'].': '.$user->name.($role && $role !== $user->name ? ' ('.$role.')' : '').' · '.now()->format('Y-m-d H:i');
+        $name = method_exists($user, 'displayName') ? $user->displayName($lang) : $user->name;
+
+        return static::labels($lang)['printed_by'].': '.$name.($role && $role !== $name ? ' ('.$role.')' : '').' · '.now()->format('Y-m-d H:i');
     }
 
     /** The user's main role (system admin only when it is the sole role), translated. */

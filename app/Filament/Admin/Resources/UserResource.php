@@ -42,6 +42,7 @@ class UserResource extends Resource
     {
         return $form->columns(2)->schema([
             Forms\Components\TextInput::make('name')->label(__('Name'))->required(),
+            Forms\Components\TextInput::make('name_en')->label(__('Name (English)'))->maxLength(255)->helperText(__('Shown on English documents (Printed by).')),
             Forms\Components\TextInput::make('email')->label(__('Email'))->email()->required()->unique(ignoreRecord: true),
             Forms\Components\TextInput::make('password')->label(__('Password'))->password()->revealable()
                 ->required(fn (string $operation) => $operation === 'create')->dehydrated(fn ($state) => filled($state))->minLength(8),
@@ -59,7 +60,7 @@ class UserResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            Tables\Columns\TextColumn::make('name')->label(__('Name'))->searchable()->weight('bold'),
+            Tables\Columns\TextColumn::make('name')->label(__('Name'))->searchable(['name', 'name_en'])->weight('bold')->description(fn ($record) => $record->name_en),
             Tables\Columns\TextColumn::make('email')->label(__('Email'))->searchable(),
             Tables\Columns\TextColumn::make('roles.name')->label(__('Roles'))->badge()->formatStateUsing(fn ($state) => __(Perm::ROLES[$state]['label'] ?? $state)),
             Tables\Columns\TextColumn::make('branches.name_ar')->formatStateUsing(\App\Support\Localized::name('branches'))->label(__('Branches'))->badge()->color('gray')->placeholder(__('All')),
