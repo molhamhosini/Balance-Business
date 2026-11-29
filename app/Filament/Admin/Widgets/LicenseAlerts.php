@@ -11,10 +11,10 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 
-/** Dashboard: customers and suppliers whose trade license has expired or expires soon. Hidden when there are none. */
+/** Dashboard (last): customers and suppliers whose trade license has expired or expires soon. Hidden when there are none. */
 class LicenseAlerts extends TableWidget
 {
-    protected static ?int $sort = 1;
+    protected static ?int $sort = 99;
     protected int|string|array $columnSpan = 'full';
 
     public static function canView(): bool
