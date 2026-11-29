@@ -245,6 +245,15 @@ class ScreensTest extends AccountingTestCase
         $this->get(route('report.print', ['file' => basename($files[0])]))->assertForbidden(); // unsigned
     }
 
+    public function test_documents_show_who_printed_them_with_their_role(): void
+    {
+        $u = \App\Models\User::factory()->create(['name' => 'Sara']);
+        $u->assignRole('data_entry');
+        $this->actingAs($u);
+        $this->assertStringStartsWith('طُبعت بواسطة: Sara (مدخل بيانات) · ', \App\Support\InvoiceText::printedBy('ar'));
+        $this->assertStringStartsWith('Printed by: Sara (Data entry) · ', \App\Support\InvoiceText::printedBy('en'));
+    }
+
     public function test_pdf_rows_get_section_total_and_grand_styles(): void
     {
         $this->actingAs($this->chief);

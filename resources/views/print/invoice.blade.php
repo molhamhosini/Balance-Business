@@ -143,6 +143,6 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
 
   <div class="spacer"></div>
   <div class="sign"><div>{{ $inv->isSale() ? $t['received_by'] : $t['supplier'] }}</div><div>{{ $inv->isSale() ? $t['issued_by'] : $t['approved_by'] }}</div></div>
-  <div class="foot"><span>{{ \App\Support\InvoiceText::name($c, $lang) }}@if($c->trn) · {{ $t['trn'] }} <span class="n">{{ $c->trn }}</span>@endif</span><span class="n">{{ $inv->uuid }}</span></div>
+  <div class="foot"><span>{{ \App\Support\InvoiceText::name($c, $lang) }}@if($c->trn) · {{ $t['trn'] }} <span class="n">{{ $c->trn }}</span>@endif</span><span>{{ \App\Support\InvoiceText::printedBy($lang) }}</span></div>
 </div>
 </body></html>

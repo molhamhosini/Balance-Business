@@ -99,5 +99,8 @@ h1{margin:0 0 3px;font-size:15pt}
 <table class="sign" style="margin-top:50px"><tr>
   <td style="width:44%">{{ $inv->isSale() ? $t['received_by'] : $t['supplier'] }}</td><td style="width:12%;border:0"></td><td style="width:44%">{{ $inv->isSale() ? $t['issued_by'] : $t['approved_by'] }}</td>
 </tr></table>
-<div class="foot">{{ \App\Support\InvoiceText::name($c, $lang) }}@if($c->trn) · {{ $t['trn'] }} {{ $c->trn }}@endif · {{ $inv->uuid }}</div>
+<table class="foot" style="width:100%"><tr>
+  <td style="border:0;padding:4px 0 0;text-align:{{ $start }}">{{ \App\Support\InvoiceText::name($c, $lang) }}@if($c->trn) · {{ $t['trn'] }} {{ $c->trn }}@endif</td>
+  <td style="border:0;padding:4px 0 0;text-align:{{ $end }}">{{ \App\Support\ReportPdf::ltrDates(\App\Support\InvoiceText::printedBy($lang)) }}</td>
+</tr></table>
 </body></html>
