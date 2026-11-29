@@ -12,13 +12,15 @@
 body{font-family:tajawal;color:#111;font-size:9.5pt}
 table{width:100%;border-collapse:collapse}
 .head td{vertical-align:top;border:0;padding:0}
-h1{margin:0;font-size:14pt}
+h1{margin:0 0 3px;font-size:15pt}
+.head .muted{line-height:1.45}
 .title{font-size:14pt;color:#fff;background:#0f766e;padding:6px;font-weight:bold;text-align:center}
 .doc td{border:0.5px solid #d7dee5;padding:4px 6px}
 .doc td.v{text-align:{{ $end }};font-weight:bold}
 .muted{color:#5b6b7b}
 .stamp{color:#e11d48;font-weight:bold;font-size:12pt;text-align:center;border:1.5px solid #e11d48;padding:4px;margin-top:8px}
-.box{border:0.5px solid #d7dee5;padding:6px 8px;vertical-align:top}
+.box{border:0.5px solid #d7dee5;padding:8px 10px;vertical-align:top;line-height:1.5}
+.bh{font-size:10pt;font-weight:bold;color:#0f766e;border-bottom:0.6px solid #cfe6e3;padding-bottom:3px;margin-bottom:4px}
 .box h3{margin:0 0 4px;font-size:9.5pt;color:#0f766e}
 .lines th{background:#0f766e;color:#fff;border:0.5px solid #0f766e;padding:6px;text-align:{{ $start }};font-weight:bold}
 .lines td{border-bottom:0.5px solid #d7dee5;padding:5px;text-align:{{ $start }}}
@@ -30,15 +32,17 @@ h1{margin:0;font-size:14pt}
 .foot{margin-top:14px;font-size:8pt;color:#5b6b7b;border-top:1.5px solid #0f766e;padding-top:4px}
 </style></head>
 <body>
+@php([$lw, $lh] = \App\Support\ReportPdf::logoSize($logo, 22, 38))
 <table class="head"><tr>
-  <td style="padding-{{ $end }}:4mm">
-    @if($logo)<div style="margin-bottom:2mm;text-align:{{ $start }}"><img src="{{ $logo }}" style="height:20mm;width:auto"></div>@endif
+  @if($logo)<td style="width:{{ $lw + 4 }}mm;vertical-align:middle"><img src="{{ $logo }}" width="{{ $lw }}mm" height="{{ $lh }}mm"></td>@endif
+  <td style="vertical-align:middle">
     <h1>{{ \App\Support\InvoiceText::name($c, $lang) }}</h1>
     @if($c->address)<div class="muted">{{ $c->address }}</div>@endif
     @if($c->phone)<div class="muted">{{ $t['tel'] }}: {{ $c->phone }}</div>@endif
     @if($c->email)<div class="muted">{{ $c->email }}</div>@endif
     <div>{{ $t['trn'] }}: <b>{{ $c->trn ?: '—' }}</b></div>
   </td>
+  <td style="width:4mm"></td>
   <td style="width:42%">
     <table style="width:100%"><tr><td class="title">{{ \App\Support\InvoiceText::title($inv, $lang) }}</td></tr></table>
     <table class="doc">
@@ -53,20 +57,21 @@ h1{margin:0;font-size:14pt}
     </table>
   </td>
 </tr></table>
+<div style="height:1.5px;background:#0f766e;margin:8px 0 4px"></div>
 @if($inv->status === 'cancelled')<div class="stamp">{{ $t['cancelled'] }}</div>@elseif($inv->status === 'draft' && ! $inv->isQuotation())<div class="stamp">{{ $t['draft'] }}</div>@endif
 <table style="margin-top:10px"><tr>
-  <td class="box" style="width:50%"><h3>{{ $inv->isSale() ? $t['bill_to'] : $t['supplier'] }}</h3>
+  <td class="box" style="width:50%"><div class="bh">{{ $inv->isSale() ? $t['bill_to'] : $t['supplier'] }}</div>
     <div><b>{{ \App\Support\InvoiceText::name($p, $lang) }}</b></div>
     @if($p?->address)<div>{{ $p->address }}</div>@endif
     @if($p?->phone)<div>{{ $t['tel'] }}: {{ $p->phone }}</div>@endif
     <div>{{ $t['trn'] }}: <b>{{ $p?->trn ?: '—' }}</b></div></td>
   <td style="width:2%;border:0"></td>
-  <td class="box" style="width:48%"><h3>{{ $t['details'] }}</h3>
+  <td class="box" style="width:48%"><div class="bh">{{ $t['details'] }}</div>
     <div>{{ $t['branch'] }}: {{ $inv->branch?->name }}</div>
     <div>{{ $t['currency'] }}: {{ $inv->currency ?: 'AED' }}</div>
     @if($inv->description)<div>{{ $t['note'] }}: {{ $inv->description }}</div>@endif</td>
 </tr></table>
-<table class="lines" style="margin-top:10px">
+<table class="lines" style="margin-top:12px">
   <thead><tr><th>#</th><th>{{ $t['description'] }}</th><th class="n">{{ $t['qty'] }}</th><th class="n">{{ $t['unit_price'] }}</th><th class="n">{{ $t['net'] }}</th><th class="n">{{ $t['rate'] }}</th><th class="n">{{ $t['vat'] }}</th><th class="n">{{ $t['line_total'] }}</th></tr></thead>
   <tbody>
   @foreach ($inv->lines as $i => $l)

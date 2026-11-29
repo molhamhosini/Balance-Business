@@ -54,9 +54,10 @@
 </htmlpagefooter>
 <sethtmlpagefooter name="foot" value="on" />
 
+@php([$lw, $lh] = \App\Support\ReportPdf::logoSize($logo ?? null, 16, 32))
 <table class="head"><tr>
+    @if (! empty($logo))<td style="width:{{ $lw + 4 }}mm"><img src="{{ $logo }}" width="{{ $lw }}mm" height="{{ $lh }}mm"></td>@endif
     <td>
-        @if (! empty($logo))<div style="margin-bottom:2mm;text-align:{{ $start }}"><img src="{{ $logo }}" style="height:16mm;width:auto"></div>@endif
         <div class="co-name">{{ $company }}</div>
         @if (! empty($trn))<div class="co-line">{{ __('TRN') }}: {{ $trn }}</div>@endif
         @if (! empty($address))<div class="co-line">{{ $address }}</div>@endif

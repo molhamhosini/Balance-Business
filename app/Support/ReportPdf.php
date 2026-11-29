@@ -31,6 +31,19 @@ class ReportPdf
         return $mpdf;
     }
 
+    /** Logo size in mm that keeps its proportions: at most $h high and $w wide. */
+    public static function logoSize(?string $file, float $h, float $w): array
+    {
+        $size = $file ? @getimagesize($file) : false;
+        if (! $size || ! $size[0] || ! $size[1]) {
+            return [$h, $h];
+        }
+        $ratio = $size[0] / $size[1];
+        $lw = min($w, $h * $ratio);
+
+        return [round($lw, 1), round($lw / $ratio, 1)];
+    }
+
     public static function render(Company $company, string $title, array $subtitle, array $tablesIn, ?string $logo = null, ?string $format = null): string
     {
         $tables = [];
