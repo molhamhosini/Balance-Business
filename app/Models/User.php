@@ -17,7 +17,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants
 {
     use HasFactory, HasRoles, Notifiable;
 
-    protected $fillable = ['name', 'email', 'password', 'locale', 'is_active'];
+    protected $fillable = ['name', 'name_en', 'email', 'password', 'locale', 'is_active'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -49,5 +49,11 @@ class User extends Authenticatable implements FilamentUser, HasTenants
         $ids = $this->allowedBranchIds($branch->company_id);
 
         return $ids === [] || in_array($branch->id, $ids, true);
+    }
+
+    /** Name for a document in this language: the English name on English documents when it is set. */
+    public function displayName(?string $lang = null): string
+    {
+        return ($lang ?? app()->getLocale()) === 'en' && $this->name_en ? $this->name_en : $this->name;
     }
 }
