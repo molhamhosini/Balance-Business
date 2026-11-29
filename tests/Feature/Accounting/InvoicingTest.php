@@ -185,6 +185,50 @@ class InvoicingTest extends AccountingTestCase
         $this->assertSame(0, $vat['14']['vat']);
     }
 
+    public function test_trade_license_expiry_is_flagged_everywhere(): void
+    {
+        $expired = $this->party('customer', ['is_company' => true, 'license_number' => 'CN-123', 'license_expiry_date' => now()->subDays(3)->toDateString()]);
+        $soon = $this->party('supplier', ['is_company' => true, 'license_number' => 'CN-9', 'license_expiry_date' => now()->addDays(10)->toDateString()]);
+        $valid = $this->party('customer', ['name_ar' => 'شركة سارية', 'is_company' => true, 'license_number' => 'CN-1', 'license_expiry_date' => now()->addYear()->toDateString()]);
+        $person = $this->party('customer', ['name_ar' => 'فرد', 'license_expiry_date' => now()->subYear()->toDateString()]); // not a company: ignored
+
+        $this->assertSame('expired', $expired->licenseStatus());
+        $this->assertSame('expiring', $soon->licenseStatus());
+        $this->assertSame('valid', $valid->licenseStatus());
+        $this->assertNull($person->licenseStatus());
+        $this->assertEqualsCanonicalizing([$expired->id, $soon->id], Party::licenseAlerts()->pluck('id')->all());
+
+        // Selling to a customer whose license expired: the invoice posts, with a warning.
+        $this->invoices()->post($this->invoice('sale', $expired, [$this->line('4111', '1', '200')]), $this->accountant);
+        $this->assertContains($expired->licenseWarning(), $this->invoices()->warnings);
+        $this->assertStringContainsString('CN', 'CN'.$expired->license_number);
+
+        // Dashboard widget and the party page.
+        $this->actingAs($this->chief);
+        \Filament\Facades\Filament::setTenant($this->company);
+        $this->get(\Filament\Pages\Dashboard::getUrl(['tenant' => $this->company]))->assertOk();
+        \Livewire\Livewire::test(\App\Filament\Admin\Widgets\LicenseAlerts::class)->assertCanSeeTableRecords([$expired, $soon])->assertCanNotSeeTableRecords([$valid, $person]);
+        $this->get(\App\Filament\Admin\Resources\CustomerResource::getUrl('view', ['record' => $expired, 'tenant' => $this->company]))->assertOk()->assertSee('CN-123');
+    }
+
+    public function test_customer_form_saves_the_trade_license_with_its_copy(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $this->actingAs($this->chief);
+        \Filament\Facades\Filament::setTenant($this->company);
+        $file = \Illuminate\Http\UploadedFile::fake()->create('license.pdf', 100, 'application/pdf');
+        \Livewire\Livewire::test(\App\Filament\Admin\Resources\CustomerResource\Pages\CreateParty::class)
+            ->fillForm(['name_ar' => 'شركة الأمل', 'is_company' => true, 'license_number' => 'CN-555', 'license_issue_date' => '2025-01-01', 'license_expiry_date' => '2027-01-01', 'license_file' => $file])
+            ->call('create')->assertHasNoFormErrors();
+        $p = Party::where('name_ar', 'شركة الأمل')->firstOrFail();
+        $this->assertTrue($p->is_company);
+        $this->assertSame('2027-01-01', $p->license_expiry_date->toDateString());
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($p->license_file);
+
+        \Livewire\Livewire::test(\App\Filament\Admin\Resources\CustomerResource\Pages\CreateParty::class)
+            ->fillForm(['name_ar' => 'شركة بلا رخصة', 'is_company' => true])->call('create')->assertHasFormErrors(['license_number' => 'required', 'license_expiry_date' => 'required']);
+    }
+
     public function test_credit_limit_warns_or_blocks(): void
     {
         $warn = $this->party('customer', ['credit_limit' => '100', 'credit_limit_action' => 'warn']);

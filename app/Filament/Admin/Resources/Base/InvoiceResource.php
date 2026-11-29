@@ -111,7 +111,10 @@ abstract class InvoiceResource extends Resource
                     ->helperText(function (Get $get) {
                         $p = $get('party_id') ? Party::find($get('party_id')) : null;
 
-                        return $p ? __('Balance').': '.Money::format(abs($p->balance())).($p->trn ? ' · '.__('TRN').' '.$p->trn : '').(Money::toCents($p->credit_limit) > 0 ? ' · '.__('Credit limit').' '.Money::format($p->credit_limit) : '') : null;
+                        $text = $p ? __('Balance').': '.Money::format(abs($p->balance())).($p->trn ? ' · '.__('TRN').' '.$p->trn : '').(Money::toCents($p->credit_limit) > 0 ? ' · '.__('Credit limit').' '.Money::format($p->credit_limit) : '') : null;
+                        $warn = $p?->licenseWarning();
+
+                        return $warn ? new \Illuminate\Support\HtmlString(e($text).'<br><span style="color:#dc2626;font-weight:600">⚠ '.e($warn).'</span>') : $text;
                     }),
                 Forms\Components\Select::make('branch_id')->label(__('Branch'))->options(fn () => Options::branches())->default(fn () => array_key_first(Options::branches()))->required(),
                 Forms\Components\TextInput::make('supplier_invoice_number')->label(__('Supplier invoice no.'))->visible(fn (Get $get) => ! $sale && $get('kind') !== 'purchase_order')->maxLength(60)
@@ -360,7 +363,8 @@ abstract class InvoiceResource extends Resource
     {
         return Action::make('post')->label(__('Confirm'))->icon('heroicon-o-check-circle')->color('primary')
             ->visible(fn (Invoice $record) => $record->status === 'draft' && ! $record->isQuotation() && auth()->user()->can(Perm::INVOICES_POST))
-            ->requiresConfirmation()->modalDescription(__('Confirming numbers the invoice and posts its journal entry. After that it can only be corrected with a credit note.'))
+            ->requiresConfirmation()->modalDescription(fn (Invoice $record) => __('Confirming numbers the invoice and posts its journal entry. After that it can only be corrected with a credit note.')
+                .(($w = $record->party?->licenseWarning()) ? ' ⚠ '.$w : ''))
             ->action(function (Invoice $record, $livewire) {
                 $svc = app(InvoiceService::class);
                 if (static::attempt(fn () => $svc->post($record, auth()->user()), __('Invoice posted'))) {

@@ -13,6 +13,7 @@ use App\Support\Money;
 use App\Support\Perm;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Infolists;
 use Filament\Infolists\Infolist;
 use Filament\Resources\Resource;
@@ -62,6 +63,19 @@ abstract class PartyResource extends Resource
                 Forms\Components\TextInput::make('address')->label(__('Address'))->columnSpan(2),
                 Forms\Components\TextInput::make('country')->label(__('Country'))->default('AE')->maxLength(2)->required(),
             ]),
+            Forms\Components\Section::make(__('Trade license'))->columns(4)->schema([
+                Forms\Components\Toggle::make('is_company')->label(__('Company (has a trade license)'))->live()->inline(false)->columnSpanFull(),
+                Forms\Components\TextInput::make('license_number')->label(__('License number'))->maxLength(60)
+                    ->visible(fn (Get $get) => (bool) $get('is_company'))->required(fn (Get $get) => (bool) $get('is_company')),
+                Forms\Components\DatePicker::make('license_issue_date')->label(__('Issue date'))->visible(fn (Get $get) => (bool) $get('is_company')),
+                Forms\Components\DatePicker::make('license_expiry_date')->label(__('Expiry date'))->afterOrEqual('license_issue_date')
+                    ->visible(fn (Get $get) => (bool) $get('is_company'))->required(fn (Get $get) => (bool) $get('is_company'))
+                    ->helperText(__('You are warned :n days before it expires.', ['n' => Party::LICENSE_WARN_DAYS])),
+                Forms\Components\FileUpload::make('license_file')->label(__('License copy (PDF or image)'))
+                    ->disk('local')->directory(fn () => 'licenses/'.Options::companyId())->visibility('private')
+                    ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])->maxSize(10240)->downloadable()->openable()
+                    ->visible(fn (Get $get) => (bool) $get('is_company')),
+            ]),
             Forms\Components\Section::make(__('Terms'))->columns(4)->schema([
                 Forms\Components\TextInput::make('payment_terms_days')->label(__('Payment terms (days)'))->numeric()->minValue(0)->default($customer ? 30 : 30)->required(),
                 Forms\Components\TextInput::make('credit_limit')->label(__('Credit limit'))->numeric()->minValue(0)->default(0)->helperText(__('0 = no limit'))->visible($customer),
@@ -101,11 +115,32 @@ abstract class PartyResource extends Resource
                 Infolists\Components\IconEntry::make('is_related_party')->label(__('Related party'))->boolean(),
                 Infolists\Components\IconEntry::make('is_active')->label(__('Active'))->boolean(),
             ]),
+            Infolists\Components\Section::make(__('Trade license'))->columns(4)->visible(fn (Party $r) => $r->is_company)->schema([
+                Infolists\Components\TextEntry::make('license_number')->label(__('License number'))->placeholder('—'),
+                Infolists\Components\TextEntry::make('license_issue_date')->label(__('Issue date'))->date('Y-m-d')->placeholder('—'),
+                Infolists\Components\TextEntry::make('license_expiry_date')->label(__('Expiry date'))->date('Y-m-d')->placeholder('—'),
+                Infolists\Components\TextEntry::make('license_state')->label(__('Status'))->badge()
+                    ->state(fn (Party $r) => static::licenseLabel($r->licenseStatus()))->color(fn (Party $r) => static::licenseColor($r->licenseStatus())),
+            ]),
             Infolists\Components\Section::make(__('Activity'))->collapsible()->collapsed()->schema([
                 Infolists\Components\ViewEntry::make('chatter')->hiddenLabel()->view('filament.components.chatter')
                     ->state(fn (Party $r) => AuditLog::with('user')->where('auditable_type', $r->getMorphClass())->where('auditable_id', $r->id)->latest('id')->get()),
             ]),
         ]);
+    }
+
+    public static function licenseLabel(?string $status): string
+    {
+        return match ($status) {
+            'expired' => __('Expired'), 'expiring' => __('Expiring soon'), 'valid' => __('Valid'), default => '—',
+        };
+    }
+
+    public static function licenseColor(?string $status): string
+    {
+        return match ($status) {
+            'expired' => 'danger', 'expiring' => 'warning', 'valid' => 'success', default => 'gray',
+        };
     }
 
     public static function table(Table $table): Table
@@ -120,12 +155,16 @@ abstract class PartyResource extends Resource
                 Tables\Columns\TextColumn::make('payment_terms_days')->label(__('Terms'))->suffix(' '.__('days'))->toggleable(),
                 Tables\Columns\TextColumn::make('balance')->label(__('Balance'))->alignEnd()
                     ->state(fn (Party $record) => Money::format(abs($record->balance())).($record->balance() === 0 ? '' : ' '.($record->balance() > 0 ? __('Dr') : __('Cr')))),
+                Tables\Columns\TextColumn::make('license_expiry_date')->label(__('Trade license'))->badge()->toggleable()
+                    ->formatStateUsing(fn (Party $record) => static::licenseLabel($record->licenseStatus()).' · '.$record->license_expiry_date?->format('Y-m-d'))
+                    ->color(fn (Party $record) => static::licenseColor($record->licenseStatus()))->placeholder('—')->sortable(),
                 Tables\Columns\IconColumn::make('is_related_party')->label(__('Related'))->boolean()->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\IconColumn::make('is_active')->label(__('Active'))->boolean(),
             ])
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')->label(__('Active')),
                 Tables\Filters\TernaryFilter::make('is_related_party')->label(__('Related party')),
+                Tables\Filters\Filter::make('license_alert')->label(__('License expired or expiring'))->query(fn (Builder $q) => $q->licenseAlerts()),
             ])
             ->actions([Tables\Actions\ViewAction::make()->iconButton(), Tables\Actions\EditAction::make()->iconButton()])
             ->recordUrl(fn (Party $record) => static::getUrl('view', ['record' => $record]));

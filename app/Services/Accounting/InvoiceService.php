@@ -205,6 +205,9 @@ class InvoiceService
                 throw new AccountingException(__('Add at least one line.'));
             }
             $this->checkCreditLimit($inv, $user);
+            if ($w = $inv->party->licenseWarning()) {
+                $this->warnings[] = $w;
+            }
 
             $entry = JournalEntry::create([
                 'company_id' => $inv->company_id, 'branch_id' => $inv->branch_id, 'type' => 'invoice',
