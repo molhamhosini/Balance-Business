@@ -63,13 +63,17 @@ class IncomeStatement extends ReportPage
             foreach ($d['cur']['groups'][$k] as $code => $g) {
                 $rows[] = ['  '.$g['label'], $g['amount'], $d['prev']['groups'][$k][$code]['amount'] ?? null];
             }
-            $rows[] = [__('Total').' '.$label, $d['cur']['totals'][$k], $d['prev']['totals'][$k] ?? null];
+            $rows[] = [__('Total :label', ['label' => $label]), $d['cur']['totals'][$k], $d['prev']['totals'][$k] ?? null];
+            if ($k === 'revenue') {
+                $rows[] = [];
+            }
             if ($k === 'cogs') {
-                $rows[] = [__('Gross profit'), $d['cur']['gross'], $d['prev']['gross'] ?? null];
+                $rows[] = [__('Gross profit'), $d['cur']['gross'], $d['prev']['gross'] ?? null, '_style' => 'total'];
+                $rows[] = [];
             }
         }
-        $rows[] = [__('Net profit'), $d['cur']['net'], $d['prev']['net'] ?? null];
+        $rows[] = [__('Net profit'), $d['cur']['net'], $d['prev']['net'] ?? null, '_style' => 'grand'];
 
-        return [['', __('Current period'), __('Previous period')], $rows];
+        return static::withoutEmptyComparison(['', __('Current period'), __('Previous period')], $rows);
     }
 }

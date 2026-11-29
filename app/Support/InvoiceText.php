@@ -20,9 +20,37 @@ class InvoiceText
         'subtotal' => ['الإجمالي قبل الضريبة', 'Total excl. VAT'], 'vat_total' => ['ضريبة القيمة المضافة', 'VAT'], 'total' => ['الإجمالي شامل الضريبة', 'Total incl. VAT'],
         'reverse' => ['الاحتساب العكسي مطبق', 'Reverse charge applies'], 'received_by' => ['توقيع المستلم', 'Received by'], 'issued_by' => ['توقيع البائع', 'Issued by'],
         'approved_by' => ['المعتمد', 'Approved by'], 'cancelled' => ['ملغاة', 'CANCELLED'], 'draft' => ['مسودة — ليست فاتورة ضريبية', 'DRAFT — not a tax invoice'],
+        'printed_by' => ['طُبعت بواسطة', 'Printed by'],
         'print' => ['طباعة', 'Print'], 'view_link' => ['عرض وطباعة المستند', 'View and print the document'],
         'attached' => ['المستند مرفق أيضاً بصيغة PDF. الرابط صالح لمدة :d يوماً.', 'The document is also attached as a PDF. The link is valid for :d days.'],
     ];
+
+    /** "Printed by: name (role) · date time" for the signed-in user, in the document's language. */
+    public static function printedBy(string $lang): string
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return '';
+        }
+        $lang = static::lang($lang);
+        $role = static::roleLabel($user, $lang);
+
+        return static::labels($lang)['printed_by'].': '.$user->name.($role && $role !== $user->name ? ' ('.$role.')' : '').' · '.now()->format('Y-m-d H:i');
+    }
+
+    /** The user's main role (system admin only when it is the sole role), translated. */
+    public static function roleLabel(object $user, string $lang): string
+    {
+        $names = method_exists($user, 'getRoleNames') ? $user->getRoleNames()->all() : [];
+        $ordered = array_values(array_filter(array_keys(Perm::ROLES), fn ($r) => in_array($r, $names, true) && $r !== 'system_admin'));
+        $role = $ordered[0] ?? ($names[0] ?? null);
+        if (! $role) {
+            return '';
+        }
+        $label = Perm::ROLES[$role]['label'] ?? $role;
+
+        return (string) trans($label, [], static::lang($lang));
+    }
 
     public static function lang(?string $lang): string
     {

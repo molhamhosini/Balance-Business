@@ -32,6 +32,16 @@ Route::get('/r/{file}', function (string $file) {
     return \Illuminate\Support\Facades\Storage::disk('local')->download('shared-reports/'.$file, request('name', 'report.pdf'), ['Content-Type' => 'application/pdf']);
 })->middleware(['web', 'signed'])->name('report.shared');
 
+// Report PDF opened in the browser to print: signed, short-lived link, shown inline.
+Route::get('/rp/{file}', function (string $file) {
+    abort_unless(preg_match('/^[0-9a-f-]{36}\.pdf$/', $file) && \Illuminate\Support\Facades\Storage::disk('local')->exists('print-reports/'.$file), 404);
+
+    return response()->file(\Illuminate\Support\Facades\Storage::disk('local')->path('print-reports/'.$file), [
+        'Content-Type' => 'application/pdf',
+        'Content-Disposition' => 'inline; filename="'.str_replace('"', '', request('name', 'report.pdf')).'"',
+    ]);
+})->middleware(['web', 'signed'])->name('report.print');
+
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/invoices/{invoice}/print', function (\App\Models\Invoice $invoice) {
         abort_unless(auth()->user()->canAccessTenant($invoice->company) && auth()->user()->can(\App\Support\Perm::INVOICES_VIEW), 403);

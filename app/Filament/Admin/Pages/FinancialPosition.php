@@ -59,11 +59,11 @@ class FinancialPosition extends ReportPage
                 }
                 $rows[] = [__('Total :label', ['label' => $sec['label']]), $sec['total'], $ps['total'] ?? null];
             } else {
-                $rows[] = [$sec['label'], $sec['total'], $ps['total'] ?? null];
+                $rows[] = [$sec['label'], $sec['total'], $ps['total'] ?? null, '_style' => 'grand'];
                 $rows[] = [];
             }
         }
 
-        return [['', substr((string) $this->to, 0, 10), substr((string) $this->compareTo, 0, 10)], $rows];
+        return static::withoutEmptyComparison(['', substr((string) $this->to, 0, 10), substr((string) $this->compareTo, 0, 10)], $rows);
     }
 }
