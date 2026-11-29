@@ -875,5 +875,13 @@
     "Deleted": "تم الحذف",
     "Size": "الحجم",
     "No backups yet.": "لا توجد نسخ بعد.",
-    "A backup is taken automatically every night at 02:00 and before every data import. Restoring replaces the whole database (all companies) with the chosen copy; the current state is saved first.": "تُؤخذ نسخة تلقائياً كل ليلة الساعة 02:00 وقبل كل استيراد بيانات. الاسترجاع يستبدل قاعدة البيانات كاملة (كل الشركات) بالنسخة المختارة، ويُحفظ الوضع الحالي أولاً."
+    "A backup is taken automatically every night at 02:00 and before every data import. Restoring replaces the whole database (all companies) with the chosen copy; the current state is saved first.": "تُؤخذ نسخة تلقائياً كل ليلة الساعة 02:00 وقبل كل استيراد بيانات. الاسترجاع يستبدل قاعدة البيانات كاملة (كل الشركات) بالنسخة المختارة، ويُحفظ الوضع الحالي أولاً.",
+    "All suppliers": "كل الموردين",
+    "No purchases in this period.": "لا توجد مشتريات في هذه الفترة.",
+    "VAT amount": "قيمة الضريبة",
+    "Total after VAT": "الإجمالي بعد الضريبة",
+    "Summary by customer": "ملخص حسب العميل",
+    "Summary by supplier": "ملخص حسب المورد",
+    "Sales by customer": "المبيعات حسب العميل",
+    "Purchases by supplier": "المشتريات حسب المورد"
 }

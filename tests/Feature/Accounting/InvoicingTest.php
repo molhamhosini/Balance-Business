@@ -334,4 +334,42 @@ class InvoicingTest extends AccountingTestCase
         $this->expectException(AccountingException::class);
         $this->invoices()->post($inv, $this->entry);
     }
+
+    public function test_sales_by_customer_and_purchases_by_supplier_reports(): void
+    {
+        $c1 = $this->party('customer');
+        $c2 = $this->party('customer', ['name_ar' => 'مطعم الشام']);
+        $post = fn ($inv) => $this->invoices()->post($inv, $this->accountant);
+        $post($this->invoice('sale', $c1, [$this->line('4111', '10', '100'), $this->line('4113', '1', '200', 'ZR')]));
+        $post($this->invoice('sale', $c2, [$this->line('4111', '2', '50')]));
+        $post($this->invoice('sale_return', $c1, [$this->line('4111', '1', '100')]));
+        $this->invoice('sale', $c2, [$this->line('4111', '9', '999')]); // draft: left out
+        $s = $this->party('supplier');
+        $post($this->invoice('purchase', $s, [$this->line('5111', '4', '25')]));
+
+        \Filament\Facades\Filament::setTenant($this->company);
+        $page = new \App\Filament\Admin\Pages\SalesByCustomer;
+        $page->from = '2026-11-01';
+        $page->to = '2026-11-30';
+        [$sum, $detail] = $page->tables();
+        $this->assertCount(3, $sum['rows']); // nothing chosen: both customers + total
+        $this->assertSame([__('Total'), '', ['t' => '3', 'n' => true], 120000, 5000, 125000], end($sum['rows'])['cells']);
+        $return = collect($detail['rows'])->first(fn ($r) => str_starts_with($r['cells'][1]['t'] ?? '', 'CN-'));
+        $this->assertSame([-10000, -500, -10500], array_slice($return['cells'], 4)); // the return is subtracted
+        $this->assertCount(4, $detail['rows']); // 3 posted documents + total
+
+        $page->party = (string) $c2->id;
+        $this->assertSame([10000, 500, 10500], array_slice(end($page->tables()[0]['rows'])['cells'], 3));
+
+        $page = new \App\Filament\Admin\Pages\PurchasesBySupplier;
+        $page->from = '2026-11-01';
+        $page->to = '2026-11-30';
+        [$sum, $detail] = $page->tables();
+        $this->assertSame([10000, 500, 10500], array_slice(end($sum['rows'])['cells'], 3));
+        $this->assertCount(8, $detail['headers']); // includes the supplier invoice number
+
+        $this->actingAs($this->chief);
+        $this->get(\App\Filament\Admin\Pages\SalesByCustomer::getUrl(['tenant' => $this->company]))->assertOk()->assertSee('مطعم الشام');
+        $this->get(\App\Filament\Admin\Pages\PurchasesBySupplier::getUrl(['tenant' => $this->company]))->assertOk();
+    }
 }
