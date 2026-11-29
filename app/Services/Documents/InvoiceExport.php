@@ -22,11 +22,7 @@ class InvoiceExport
 
     protected static function mpdf(string $format, string $dir = 'rtl'): \Mpdf\Mpdf
     {
-        @mkdir(storage_path('framework/cache/mpdf'), 0775, true);
-        $mpdf = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => $format, 'tempDir' => storage_path('framework/cache/mpdf'),
-            'margin_top' => 10, 'margin_bottom' => 12, 'margin_left' => 10, 'margin_right' => 10]);
-        $mpdf->autoScriptToLang = true;
-        $mpdf->autoLangToFont = true;
+        $mpdf = \App\Support\ReportPdf::mpdf($format, ['margin_top' => 10, 'margin_bottom' => 12, 'margin_left' => 10, 'margin_right' => 10]);
         $mpdf->SetDirectionality($dir);
         $mpdf->setFooter('{PAGENO} / {nbpg}');
 
@@ -74,24 +70,11 @@ class InvoiceExport
 
     public static function listPdf(Company $c, string $title, string $subtitle, array $headers, array $rows): string
     {
-        $numeric = [];
-        $out = [];
-        foreach ($rows as $k => $row) {
-            $cells = [];
-            foreach (array_values($row) as $i => $v) {
-                if (is_int($v)) {
-                    $numeric[$i] = true;
-                }
-                $cells[] = ['t' => is_int($v) ? Money::format($v) : (string) $v, 'n' => is_int($v)];
-            }
-            $out[] = ['cells' => $cells, 'bold' => $k === array_key_last($rows)];
-        }
-        $html = view('pdf.report', ['company' => $c->name, 'logo' => static::logoFile($c), 'trn' => $c->trn, 'title' => $title, 'subtitle' => $subtitle,
-            'headers' => $headers, 'rows' => $out, 'numeric' => array_keys($numeric)])->render();
-        $mpdf = static::mpdf('A4-L');
-        $mpdf->WriteHTML($html);
+        $last = array_key_last($rows);
+        $out = array_map(fn ($k) => ['cells' => array_values($rows[$k]), 'style' => $k === $last ? 'total' : ''], array_keys($rows));
+        $sub = array_map(fn ($l) => \App\Support\ReportPdf::ltrDates($l), array_values(array_filter(explode(' · ', $subtitle))));
 
-        return $mpdf->Output('', 'S');
+        return \App\Support\ReportPdf::render($c, $title, $sub, [['headers' => $headers, 'rows' => $out]], static::logoFile($c), 'A4-L');
     }
 
     public static function listExcel(Company $c, string $title, string $subtitle, array $headers, array $rows): string

@@ -9,7 +9,7 @@
 <html lang="{{ $lang }}" dir="{{ $lang === 'en' ? 'ltr' : 'rtl' }}">
 <head><meta charset="utf-8">
 <style>
-body{font-family:dejavusans;color:#111;font-size:9.5pt}
+body{font-family:tajawal;color:#111;font-size:9.5pt}
 table{width:100%;border-collapse:collapse}
 .head td{vertical-align:top;border:0;padding:0}
 h1{margin:0;font-size:14pt}
@@ -31,20 +31,16 @@ h1{margin:0;font-size:14pt}
 </style></head>
 <body>
 <table class="head"><tr>
-  <td style="width:58%">
-    <table><tr>
-      @if($logo)<td style="width:1%;border:0;padding:0 0 0 8px"><img src="{{ $logo }}" style="height:60px"></td>@endif
-      <td style="border:0;padding:0 6px">
-        <h1>{{ \App\Support\InvoiceText::name($c, $lang) }}</h1>
-        @if($c->address)<div class="muted">{{ $c->address }}</div>@endif
-        @if($c->phone)<div class="muted">{{ $t['tel'] }}: {{ $c->phone }}</div>@endif
-        @if($c->email)<div class="muted">{{ $c->email }}</div>@endif
-        <div>{{ $t['trn'] }}: <b>{{ $c->trn ?: '—' }}</b></div>
-      </td>
-    </tr></table>
+  <td style="padding-{{ $end }}:4mm">
+    @if($logo)<div style="margin-bottom:2mm;text-align:{{ $start }}"><img src="{{ $logo }}" style="height:20mm;width:auto"></div>@endif
+    <h1>{{ \App\Support\InvoiceText::name($c, $lang) }}</h1>
+    @if($c->address)<div class="muted">{{ $c->address }}</div>@endif
+    @if($c->phone)<div class="muted">{{ $t['tel'] }}: {{ $c->phone }}</div>@endif
+    @if($c->email)<div class="muted">{{ $c->email }}</div>@endif
+    <div>{{ $t['trn'] }}: <b>{{ $c->trn ?: '—' }}</b></div>
   </td>
   <td style="width:42%">
-    <div class="title">{{ \App\Support\InvoiceText::title($inv, $lang) }}</div>
+    <table style="width:100%"><tr><td class="title">{{ \App\Support\InvoiceText::title($inv, $lang) }}</td></tr></table>
     <table class="doc">
       <tr><td class="muted">{{ $inv->isPurchaseOrder() ? $t['po_no'] : $t['no'] }}</td><td class="v">{{ $inv->display_number }}</td></tr>
       <tr><td class="muted">{{ $t['date'] }}</td><td class="v">{{ $inv->date->format('Y-m-d') }}</td></tr>

@@ -52,9 +52,10 @@ class BalanceSheet extends ReportPage
             foreach ($d['cur']['groups'][$k] as $code => $g) {
                 $rows[] = ['  '.$g['label'], $g['amount'], $d['prev']['groups'][$k][$code]['amount'] ?? null];
             }
-            $rows[] = [__('Total').' '.$label, $d['cur']['totals'][$k], $d['prev']['totals'][$k] ?? null];
+            $rows[] = [__('Total :label', ['label' => $label]), $d['cur']['totals'][$k], $d['prev']['totals'][$k] ?? null];
+            $rows[] = [];
         }
 
-        return [['', substr((string) $this->to, 0, 10), substr((string) $this->compareTo, 0, 10)], $rows];
+        return static::withoutEmptyComparison(['', substr((string) $this->to, 0, 10), substr((string) $this->compareTo, 0, 10)], $rows);
     }
 }
