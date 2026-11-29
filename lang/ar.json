@@ -884,5 +884,22 @@
     "Summary by customer": "ملخص حسب العميل",
     "Summary by supplier": "ملخص حسب المورد",
     "Sales by customer": "المبيعات حسب العميل",
-    "Purchases by supplier": "المشتريات حسب المورد"
+    "Purchases by supplier": "المشتريات حسب المورد",
+    "Trade license": "الرخصة التجارية",
+    "Company (has a trade license)": "شركة (لها رخصة تجارية)",
+    "License number": "رقم الرخصة",
+    "Issue date": "تاريخ الإصدار",
+    "Expiry date": "تاريخ الانتهاء",
+    "You are warned :n days before it expires.": "يظهر تحذير قبل انتهائها بـ :n يوماً.",
+    "License copy (PDF or image)": "نسخة الرخصة (PDF أو صورة)",
+    "Expired": "منتهية",
+    "Expiring soon": "تنتهي قريباً",
+    "Valid": "سارية",
+    "License expired or expiring": "رخصة منتهية أو قاربت على الانتهاء",
+    "Download license": "تنزيل الرخصة",
+    "The trade license of :p expired on :d.": "انتهت الرخصة التجارية لـ :p بتاريخ :d.",
+    "The trade license of :p expires on :d (in :n days).": "تنتهي الرخصة التجارية لـ :p بتاريخ :d (بعد :n يوماً).",
+    "Trade licenses to renew": "رخص تجارية منتهية أو قاربت على الانتهاء",
+    "Expired :n days ago": "منتهية منذ :n يوماً",
+    "Expires in :n days": "تنتهي بعد :n يوماً"
 }

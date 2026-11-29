@@ -18,12 +18,53 @@ class Party extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['credit_limit' => 'decimal:2', 'is_related_party' => 'boolean', 'is_active' => 'boolean'];
+    /** A license expiring within this many days is flagged. */
+    public const LICENSE_WARN_DAYS = 30;
+
+    protected $casts = ['credit_limit' => 'decimal:2', 'is_related_party' => 'boolean', 'is_active' => 'boolean',
+        'is_company' => 'boolean', 'license_issue_date' => 'date', 'license_expiry_date' => 'date'];
 
     public function company(): BelongsTo { return $this->belongsTo(Company::class); }
     public function account(): BelongsTo { return $this->belongsTo(Account::class); }
     public function taxCode(): BelongsTo { return $this->belongsTo(TaxCode::class); }
     public function invoices(): HasMany { return $this->hasMany(Invoice::class); }
+
+    /** null (not a company / no expiry date), valid, expiring (within LICENSE_WARN_DAYS) or expired. */
+    public function licenseStatus(): ?string
+    {
+        if (! $this->is_company || ! $this->license_expiry_date) {
+            return null;
+        }
+        $today = now()->startOfDay();
+
+        return match (true) {
+            $this->license_expiry_date->lt($today) => 'expired',
+            $this->license_expiry_date->lte($today->copy()->addDays(self::LICENSE_WARN_DAYS)) => 'expiring',
+            default => 'valid',
+        };
+    }
+
+    /** Warning text for an expired or soon-expiring license, or null. */
+    public function licenseWarning(): ?string
+    {
+        $date = $this->license_expiry_date?->format('Y-m-d');
+
+        $text = match ($this->licenseStatus()) {
+            'expired' => __('The trade license of :p expired on :d.', ['p' => $this->name, 'd' => $date]),
+            'expiring' => __('The trade license of :p expires on :d (in :n days).', ['p' => $this->name, 'd' => $date, 'n' => (int) now()->startOfDay()->diffInDays($this->license_expiry_date)]),
+            default => null,
+        };
+
+        // keep the date left-to-right inside Arabic text
+        return $text === null ? null : preg_replace('/\d{4}-\d{2}-\d{2}/', "\u{202A}$0\u{202C}", $text);
+    }
+
+    /** Company parties whose license has expired or expires within LICENSE_WARN_DAYS. */
+    public function scopeLicenseAlerts($q)
+    {
+        return $q->where('is_company', true)->whereNotNull('license_expiry_date')
+            ->whereDate('license_expiry_date', '<=', now()->addDays(self::LICENSE_WARN_DAYS)->toDateString());
+    }
 
     public function getNameAttribute(): string
     {
