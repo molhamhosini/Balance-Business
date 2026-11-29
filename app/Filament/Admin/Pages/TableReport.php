@@ -33,6 +33,27 @@ abstract class TableReport extends ReportPage
         return is_int($c) || (is_array($c) && (array_key_exists('q', $c) || ($c['n'] ?? false)));
     }
 
+    /** PDF keeps each table with its own title and headers; 'head' rows become sections. */
+    protected function pdfTables(): array
+    {
+        $tables = $this->tables();
+
+        return array_map(fn ($t) => [
+            'title' => count($tables) > 1 ? ($t['title'] ?? null) : null,
+            'headers' => $t['headers'],
+            'empty' => $t['empty'] ?? null,
+            'rows' => array_map(fn ($r) => [
+                'style' => match ($r['class'] ?? '') { 'head' => 'section', 'total' => 'total', default => '' },
+                'cells' => array_map(fn ($c) => match (true) {
+                    is_int($c) => $c,
+                    is_array($c) && array_key_exists('q', $c) => ['t' => static::cellText($c), 'n' => true],
+                    is_array($c) => ['t' => (string) ($c['t'] ?? ''), 'n' => (bool) ($c['n'] ?? false)],
+                    default => (string) $c,
+                }, $r['cells']),
+            ], $t['rows']),
+        ], $tables);
+    }
+
     protected function exportRows(): array
     {
         $headers = [];

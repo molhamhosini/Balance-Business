@@ -231,6 +231,43 @@ class ScreensTest extends AccountingTestCase
         }
     }
 
+    public function test_report_print_opens_the_designed_pdf_inline(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $this->actingAs($this->chief);
+        \Filament\Facades\Filament::setTenant($this->company);
+        \Livewire\Livewire::test(Pages\IncomeStatement::class)->callAction('print_ar');
+        $files = \Illuminate\Support\Facades\Storage::disk('local')->files('print-reports');
+        $this->assertCount(1, $files);
+        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('report.print', now()->addHour(), ['file' => basename($files[0]), 'name' => 'x.pdf']);
+        $res = $this->get($url)->assertOk();
+        $this->assertStringStartsWith('inline', $res->headers->get('Content-Disposition'));
+        $this->get(route('report.print', ['file' => basename($files[0])]))->assertForbidden(); // unsigned
+    }
+
+    public function test_documents_show_who_printed_them_with_their_role(): void
+    {
+        $u = \App\Models\User::factory()->create(['name' => 'Sara']);
+        $u->assignRole('data_entry');
+        $this->actingAs($u);
+        $this->assertStringStartsWith('طُبعت بواسطة: Sara (مدخل بيانات) · ', \App\Support\InvoiceText::printedBy('ar'));
+        $this->assertStringStartsWith('Printed by: Sara (Data entry) · ', \App\Support\InvoiceText::printedBy('en'));
+    }
+
+    public function test_pdf_rows_get_section_total_and_grand_styles(): void
+    {
+        $this->actingAs($this->chief);
+        \Filament\Facades\Filament::setTenant($this->company);
+        $page = \Livewire\Livewire::test(Pages\IncomeStatement::class)->instance();
+        $t = (fn () => $this->pdfTables())->call($page)[0];
+        $this->assertCount(2, $t['headers'], 'empty previous period column dropped');
+        $styles = array_column($t['rows'], 'style');
+        $this->assertSame('section', $styles[0]);
+        $this->assertContains('total', $styles);
+        $this->assertSame('grand', end($styles));
+        $this->assertSame('(1,815.00)', \App\Support\ReportPdf::cell(-181500)['t']);
+    }
+
     public function test_report_exports_in_english_have_no_arabic(): void
     {
         $this->postedOpening();

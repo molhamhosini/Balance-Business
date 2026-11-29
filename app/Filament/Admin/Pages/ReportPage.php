@@ -100,7 +100,7 @@ abstract class ReportPage extends Page implements HasForms
     {
         return [
             $this->exportActions(),
-            Action::make('print')->label(__('Print'))->icon('heroicon-o-printer')->color('gray')->alpineClickHandler('window.print()'),
+            $this->printActions(),
             $this->sendActions(),
         ];
     }
@@ -129,6 +129,32 @@ abstract class ReportPage extends Page implements HasForms
         }
 
         return \Filament\Actions\ActionGroup::make($actions)->label(__('Export'))->icon('heroicon-o-arrow-down-tray')->button()->color('gray');
+    }
+
+    /** Print opens the designed PDF in a new tab (Arabic or English), ready for the browser's print. */
+    protected function printActions(): \Filament\Actions\ActionGroup
+    {
+        $actions = [];
+        foreach (\App\Support\InvoiceText::LANGS as $lang => $name) {
+            $actions[] = Action::make('print_'.$lang)->label($name)->icon('heroicon-o-printer')
+                ->action(fn () => $this->inLanguage($lang, fn () => $this->openForPrint()));
+        }
+
+        return \Filament\Actions\ActionGroup::make($actions)->label(__('Print'))->icon('heroicon-o-printer')->button()->color('gray');
+    }
+
+    public function openForPrint(): void
+    {
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        foreach ($disk->files('print-reports') as $old) {
+            if ($disk->lastModified($old) < now()->subDay()->timestamp) {
+                $disk->delete($old);
+            }
+        }
+        $name = \Illuminate\Support\Str::uuid().'.pdf';
+        $disk->put('print-reports/'.$name, $this->pdfBinary());
+        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('report.print', now()->addHour(), ['file' => $name, 'name' => $this->exportFileName('pdf')]);
+        $this->js('window.open('.json_encode($url).', "_blank")');
     }
 
     /** Period / date line under the title. */
@@ -172,39 +198,81 @@ abstract class ReportPage extends Page implements HasForms
         return $file && is_file($file) ? $file : null;
     }
 
-    public function pdfBinary(): string
+    /**
+     * Tables for the PDF: [['title', 'headers', 'rows' => [['cells' => [raw values], 'style' => ''|section|sub|total|grand|gap]], 'empty']].
+     * Built from exportRows(); a row may carry '_style' to set its look, otherwise it is inferred.
+     */
+    protected function pdfTables(): array
     {
         [$headers, $rows] = $this->exportRows();
-        $numericCol = [];
         $out = [];
         foreach ($rows as $row) {
-            $cells = [];
-            foreach (array_values($row) as $i => $v) {
-                $isNum = is_int($v) || is_float($v);
-                if ($isNum) {
-                    $numericCol[$i] = true;
-                }
-                $cells[] = ['t' => is_int($v) ? ($v === 0 ? '' : \App\Support\Money::format($v)) : (is_float($v) ? number_format($v, 3) : (string) $v), 'n' => $isNum];
-            }
-            $first = (string) ($row[array_key_first($row) ?? 0] ?? '');
-            $bold = count($row) === 1 || str_starts_with(trim($first), __('Total')) || str_starts_with(trim($first), 'Total');
-            $out[] = ['cells' => $cells ?: [['t' => ' ', 'n' => false]], 'bold' => $bold];
+            $style = $row['_style'] ?? null;
+            $cells = static::plainRow($row);
+            $out[] = ['cells' => $cells, 'style' => $style ?? static::inferStyle($cells)];
         }
-        $html = view('pdf.report', [
-            'company' => $this->company()->name, 'logo' => $this->logoFile(), 'trn' => $this->company()->trn, 'title' => strip_tags((string) $this->getTitle()), 'subtitle' => $this->exportSubtitle(),
-            'headers' => $headers, 'rows' => $out, 'numeric' => array_keys($numericCol),
-        ])->render();
 
-        @mkdir(storage_path('framework/cache/mpdf'), 0775, true);
-        $mpdf = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => count($headers) > 6 ? 'A4-L' : 'A4', 'tempDir' => storage_path('framework/cache/mpdf'),
-            'margin_top' => 10, 'margin_bottom' => 12, 'margin_left' => 8, 'margin_right' => 8]);
-        $mpdf->autoScriptToLang = true;
-        $mpdf->autoLangToFont = true;
-        $mpdf->SetDirectionality(app()->getLocale() === 'ar' ? 'rtl' : 'ltr');
-        $mpdf->setFooter('{PAGENO} / {nbpg}');
-        $mpdf->WriteHTML($html);
+        return [['title' => null, 'headers' => $headers, 'rows' => $out, 'empty' => null]];
+    }
 
-        return $mpdf->Output('', 'S');
+    /** Statements with a comparison column: drop it when the previous period has no figures at all. */
+    protected static function withoutEmptyComparison(array $headers, array $rows, int $col = 2): array
+    {
+        foreach ($rows as $r) {
+            if (! empty($r[$col])) {
+                return [$headers, $rows];
+            }
+        }
+        unset($headers[$col]);
+
+        return [array_values($headers), array_map(function ($r) use ($col) {
+            unset($r[$col]);
+
+            return $r;
+        }, $rows)];
+    }
+
+    /** Row values without the '_style' marker. */
+    public static function plainRow(array $row): array
+    {
+        unset($row['_style']);
+
+        return array_values($row);
+    }
+
+    protected static function inferStyle(array $cells): string
+    {
+        $filled = array_filter($cells, fn ($v) => $v !== null && $v !== '');
+        if (! $filled) {
+            return 'gap';
+        }
+        $texts = array_map(fn ($v) => trim((string) $v), array_filter($filled, 'is_string'));
+        foreach ($texts as $t) {
+            foreach ([__('Total'), 'Total', 'الإجمالي', 'إجمالي'] as $w) {
+                if (str_starts_with($t, $w)) {
+                    return 'total';
+                }
+            }
+            if (in_array($t, [__('Opening balance'), __('Closing balance')], true)) {
+                return 'sub';
+            }
+        }
+        if (count($filled) === 1 && array_key_first($filled) === 0 && is_string($cells[0])) {
+            return 'section';
+        }
+
+        return '';
+    }
+
+    /** Header lines under the report title: period, branch, cost center... */
+    protected function pdfSubtitle(): array
+    {
+        return array_map(fn ($l) => \App\Support\ReportPdf::ltrDates($l), array_values(array_filter(explode(' · ', $this->exportSubtitle()))));
+    }
+
+    public function pdfBinary(): string
+    {
+        return \App\Support\ReportPdf::render($this->company(), strip_tags((string) $this->getTitle()), $this->pdfSubtitle(), $this->pdfTables(), $this->logoFile());
     }
 
     /** Email (PDF attached) or WhatsApp (link to the PDF) for any report. */
@@ -290,7 +358,7 @@ abstract class ReportPage extends Page implements HasForms
         $sheet->fromArray([[$this->company()->name.' — '.$this->getTitle()], [$sub], $headers], null, 'A1');
         $r = 4;
         foreach ($rows as $row) {
-            $sheet->fromArray(array_map(fn ($v) => is_int($v) ? $v / 100 : $v, $row), null, 'A'.$r++);
+            $sheet->fromArray(array_map(fn ($v) => is_int($v) ? $v / 100 : $v, static::plainRow($row)), null, 'A'.$r++);
         }
         $sheet->getStyle('A3:'.$sheet->getHighestColumn().'3')->getFont()->setBold(true);
         foreach (range('A', $sheet->getHighestColumn()) as $col) {
