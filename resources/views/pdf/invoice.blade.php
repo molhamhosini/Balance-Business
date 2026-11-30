@@ -28,6 +28,7 @@ h1{margin:0 0 3px;font-size:15pt}
 .tot td{border:0.5px solid #d7dee5;padding:5px}
 .tot td.v{text-align:{{ $end }};font-weight:bold}
 .tot tr.g td{background:#0f766e;color:#fff;font-weight:bold;font-size:11pt}
+.tot td.words{text-align:{{ $start }};font-weight:bold;color:#0f5f58;background:#f3f7f7;font-size:9pt}
 .sign td{border:0;border-top:0.5px solid #9aa7b4;text-align:center;color:#5b6b7b;padding-top:4px}
 .foot{margin-top:14px;font-size:8pt;color:#5b6b7b;border-top:1.5px solid #0f766e;padding-top:4px}
 </style></head>
@@ -93,6 +94,7 @@ h1{margin:0 0 3px;font-size:15pt}
       <tr><td>{{ $t['subtotal'] }}</td><td class="v">{{ $m($inv->subtotal) }}</td></tr>
       <tr><td>{{ $t['vat_total'] }}</td><td class="v">{{ $m($inv->tax_total) }}</td></tr>
       <tr class="g"><td>{{ $t['total'] }}</td><td class="v">{{ $inv->currency ?: 'AED' }} {{ $m($inv->total) }}</td></tr>
+      <tr><td colspan="2" class="words">{{ \App\Support\AmountInWords::make($inv->total, $inv->currency, $lang) }}</td></tr>
     </table>
   </td>
 </tr></table>
