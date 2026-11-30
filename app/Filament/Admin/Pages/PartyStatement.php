@@ -57,12 +57,13 @@ class PartyStatement extends ReportPage
     protected function exportRows(): array
     {
         $d = $this->getData();
-        $rows = [['', '', __('Opening balance'), '', '', $d['opening'] ?? 0]];
+        $b = ! empty($d['branches']); // a main account: show which branch each line belongs to
+        $rows = [['', '', ...($b ? [''] : []), __('Opening balance'), '', '', $d['opening'] ?? 0]];
         foreach ($d['rows'] ?? [] as $r) {
-            $rows[] = [$r['date'], $r['number'], $r['description'], $r['debit'], $r['credit'], $r['balance']];
+            $rows[] = [$r['date'], $r['number'], ...($b ? [$r['branch']] : []), $r['description'], $r['debit'], $r['credit'], $r['balance']];
         }
-        $rows[] = ['', '', __('Total'), $d['debit'] ?? 0, $d['credit'] ?? 0, $d['closing'] ?? 0];
+        $rows[] = ['', '', ...($b ? [''] : []), __('Total'), $d['debit'] ?? 0, $d['credit'] ?? 0, $d['closing'] ?? 0];
 
-        return [[__('Date'), __('Number'), __('Description'), __('Debit'), __('Credit'), __('Balance')], $rows];
+        return [[__('Date'), __('Number'), ...($b ? [__('Branch')] : []), __('Description'), __('Debit'), __('Credit'), __('Balance')], $rows];
     }
 }

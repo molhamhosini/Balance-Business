@@ -229,6 +229,46 @@ class InvoicingTest extends AccountingTestCase
             ->fillForm(['name_ar' => 'شركة بلا رخصة', 'is_company' => true])->call('create')->assertHasFormErrors(['license_number' => 'required', 'license_expiry_date' => 'required']);
     }
 
+    public function test_customer_with_branches_groups_their_invoices(): void
+    {
+        $main = $this->party('customer', ['name_ar' => 'مطعم ومطبخ السعودي', 'has_branches' => true]);
+        $mussafah = $this->party('customer', ['name_ar' => 'السعودي المصفح', 'parent_id' => $main->id]);
+        $dubai = $this->party('customer', ['name_ar' => 'السعودي دبي', 'parent_id' => $main->id]);
+        $other = $this->party('customer', ['name_ar' => 'عميل آخر']);
+        $this->assertSame($main->code.'-01', $mussafah->code);
+        $this->assertSame($main->code.'-02', $dubai->code);
+        $this->assertSame(substr($main->code, 0, -1).((int) substr($main->code, -1) + 1), $other->code, 'branches do not use up main codes');
+
+        // the main account itself cannot be invoiced
+        try {
+            $this->invoice('sale', $main, [$this->line('4111', '1', '100')]);
+            $this->fail('invoiced a main account');
+        } catch (AccountingException $e) {
+            $this->assertStringContainsString('مطعم ومطبخ السعودي', $e->getMessage());
+        }
+
+        $this->invoices()->post($this->invoice('sale', $mussafah, [$this->line('4111', '1', '100')]), $this->accountant);
+        $this->invoices()->post($this->invoice('sale', $dubai, [$this->line('4111', '2', '100')]), $this->accountant);
+        $this->assertSame(10500, $mussafah->balance());
+        $this->assertSame(31500, $main->fresh()->balance(), 'main account = all branches');
+
+        $all = app(\App\Services\Accounting\ReportService::class)->partyStatement($main->fresh(), '2026-01-01', '2026-12-31');
+        $this->assertCount(2, $all['rows']);
+        $this->assertTrue($all['branches']);
+        $this->assertStringContainsString('السعودي دبي', $all['rows'][1]['branch']);
+        $one = app(\App\Services\Accounting\ReportService::class)->partyStatement($mussafah, '2026-01-01', '2026-12-31');
+        $this->assertCount(1, $one['rows']);
+
+        $this->actingAs($this->chief);
+        \Filament\Facades\Filament::setTenant($this->company);
+        $this->get(\App\Filament\Admin\Resources\CustomerResource::getUrl('view', ['record' => $main, 'tenant' => $this->company]))
+            ->assertOk()->assertSee('السعودي المصفح')->assertSee('السعودي دبي')->assertSee(__('Add branch'));
+        \Livewire\Livewire::test(\App\Filament\Admin\Resources\CustomerResource\Pages\CreateParty::class)
+            ->fillForm(['name_ar' => 'السعودي الرويس', 'parent_id' => $main->id])->call('create')->assertHasNoFormErrors();
+        $this->assertSame($main->code.'-03', Party::where('name_ar', 'السعودي الرويس')->value('code'));
+        \Livewire\Livewire::test(\App\Filament\Admin\Pages\PartyStatement::class, ['party' => (string) $main->id])->assertSee('السعودي دبي');
+    }
+
     public function test_credit_limit_warns_or_blocks(): void
     {
         $warn = $this->party('customer', ['credit_limit' => '100', 'credit_limit_action' => 'warn']);

@@ -902,5 +902,18 @@
     "Trade licenses to renew": "رخص تجارية منتهية أو قاربت على الانتهاء",
     "Expired :n days ago": "منتهية منذ :n يوماً",
     "Expires in :n days": "تنتهي بعد :n يوماً",
-    "Shown on English documents (Printed by).": "يظهر في المستندات الإنجليزية (طُبعت بواسطة)."
+    "Shown on English documents (Printed by).": "يظهر في المستندات الإنجليزية (طُبعت بواسطة).",
+    "Has branches (main account)": "له فروع (حساب رئيسي)",
+    "Invoices are issued to the branches; the main account statement shows all of them.": "الفواتير تُصدر على الفروع، وكشف حساب الحساب الرئيسي يعرضها كلها.",
+    "Branch of": "فرع تابع لـ",
+    "Leave empty for an independent account. The branch code follows the main account code.": "اتركه فارغاً لحساب مستقل. رمز الفرع يُشتق من رمز الحساب الرئيسي.",
+    "Main account": "الحساب الرئيسي",
+    "Branch of :p": "فرع من :p",
+    "Main · :n branches": "رئيسي · :n فروع",
+    "Branches of": "فروع الحساب",
+    "Add branch": "إضافة فرع",
+    "This main account still has branches.": "هذا الحساب الرئيسي لديه فروع، لا يمكن إلغاء خيار الفروع.",
+    ":p is a main account with branches. Choose one of its branches.": ":p حساب رئيسي له فروع. اختر أحد فروعه.",
+    "Choose a main account that has branches.": "اختر حساباً رئيسياً له فروع.",
+    "No branches yet. Use \"Add branch\" above.": "لا توجد فروع بعد. استخدم زر «إضافة فرع» في الأعلى."
 }

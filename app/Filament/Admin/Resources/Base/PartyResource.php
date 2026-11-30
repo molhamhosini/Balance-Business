@@ -63,6 +63,28 @@ abstract class PartyResource extends Resource
                 Forms\Components\TextInput::make('address')->label(__('Address'))->columnSpan(2),
                 Forms\Components\TextInput::make('country')->label(__('Country'))->default('AE')->maxLength(2)->required(),
             ]),
+            Forms\Components\Section::make(__('Branches'))->columns(3)->schema([
+                Forms\Components\Toggle::make('has_branches')->label(__('Has branches (main account)'))->live()->inline(false)
+                    ->helperText(__('Invoices are issued to the branches; the main account statement shows all of them.'))
+                    ->hidden(fn (Get $get) => filled($get('parent_id')))
+                    ->disabled(fn (?Party $record) => $record && $record->branches()->exists()),
+                Forms\Components\Select::make('parent_id')->label(__('Branch of'))->searchable()->live()->columnSpan(2)
+                    ->options(fn () => Party::where('company_id', Options::companyId())->where('type', static::partyType())->where('has_branches', true)
+                        ->orderBy('code')->get()->mapWithKeys(fn ($p) => [$p->id => $p->label])->all())
+                    ->default(fn () => request()->query('parent'))
+                    ->hidden(fn (Get $get) => (bool) $get('has_branches'))
+                    ->disabledOn('edit')->dehydrated(fn (string $operation) => $operation === 'create')
+                    ->helperText(__('Leave empty for an independent account. The branch code follows the main account code.'))
+                    ->afterStateUpdated(function ($state, Forms\Set $set) {
+                        $p = $state ? Party::find($state) : null;
+                        if (! $p) {
+                            return;
+                        }
+                        foreach (['tax_code_id', 'trn', 'email', 'payment_terms_days', 'credit_limit_action', 'is_related_party'] as $f) {
+                            $set($f, $p->{$f});
+                        }
+                    }),
+            ]),
             Forms\Components\Section::make(__('Trade license'))->columns(4)->schema([
                 Forms\Components\Toggle::make('is_company')->label(__('Company (has a trade license)'))->live()->inline(false)->columnSpanFull(),
                 Forms\Components\TextInput::make('license_number')->label(__('License number'))->maxLength(60)
@@ -92,13 +114,15 @@ abstract class PartyResource extends Resource
         return $infolist->schema([
             Infolists\Components\ViewEntry::make('smart')->hiddenLabel()->view('filament.components.smart-buttons')->state(function (Party $record) {
                 $inv = static::invoiceResource();
-                $open = $record->invoices()->where('status', 'posted')->get()->filter(fn ($i) => $i->openCents() > 0)->count();
+                $open = \App\Models\Invoice::whereIn('party_id', $record->familyIds())->where('status', 'posted')->get()->filter(fn ($i) => $i->openCents() > 0)->count();
 
                 return [
-                    ['icon' => 'heroicon-o-document-text', 'label' => __('Invoices'), 'value' => $record->invoices()->where('status', '!=', 'cancelled')->whereNotIn('kind', \App\Models\Invoice::OFFER_KINDS)->count(), 'url' => $inv::getUrl('index', ['tableFilters' => ['party_id' => ['value' => $record->id]]])],
+                    ['icon' => 'heroicon-o-document-text', 'label' => __('Invoices'), 'value' => \App\Models\Invoice::whereIn('party_id', $record->familyIds())->where('status', '!=', 'cancelled')->whereNotIn('kind', \App\Models\Invoice::OFFER_KINDS)->count(), 'url' => $inv::getUrl('index', ['tableFilters' => ['party_id' => ['value' => $record->id]]])],
                     ['icon' => 'heroicon-o-clock', 'label' => __('Open invoices'), 'value' => $open, 'url' => $inv::getUrl('index', ['tableFilters' => ['party_id' => ['value' => $record->id]], 'activeTab' => 'open'])],
                     ['icon' => 'heroicon-o-scale', 'label' => __('Balance'), 'value' => Money::format(abs($record->balance())), 'url' => PartyStatement::getUrl(['party' => $record->id])],
                     ['icon' => 'heroicon-o-chart-bar', 'label' => __('Aging'), 'value' => '', 'url' => Aging::getUrl(['type' => $record->type])],
+                    ...($record->has_branches ? [['icon' => 'heroicon-o-building-storefront', 'label' => __('Branches'), 'value' => $record->branches()->count(), 'url' => static::getUrl('index', ['tableFilters' => ['parent_id' => ['value' => $record->id]]])]] : []),
+                    ...($record->parent_id ? [['icon' => 'heroicon-o-building-office-2', 'label' => __('Main account'), 'value' => $record->parent?->name, 'url' => static::getUrl('view', ['record' => $record->parent_id])]] : []),
                 ];
             }),
             Infolists\Components\Section::make(fn (Party $r) => $r->label)->columns(4)->schema([
@@ -114,6 +138,12 @@ abstract class PartyResource extends Resource
                 Infolists\Components\TextEntry::make('credit_limit')->label(__('Credit limit'))->numeric(2, locale: 'en')->visible(fn (Party $r) => $r->type === 'customer'),
                 Infolists\Components\IconEntry::make('is_related_party')->label(__('Related party'))->boolean(),
                 Infolists\Components\IconEntry::make('is_active')->label(__('Active'))->boolean(),
+            ]),
+            Infolists\Components\Section::make(__('Branches'))->visible(fn (Party $r) => $r->has_branches)->schema([
+                Infolists\Components\ViewEntry::make('branch_list')->hiddenLabel()->view('filament.components.party-branches')
+                    ->state(fn (Party $r) => $r->branches->map(fn (Party $b) => ['code' => $b->code, 'name' => $b->name, 'address' => $b->address,
+                        'balance' => $b->balance(), 'active' => $b->is_active, 'url' => static::getUrl('view', ['record' => $b]),
+                        'statement' => PartyStatement::getUrl(['party' => $b->id])])->all()),
             ]),
             Infolists\Components\Section::make(__('Trade license'))->columns(4)->visible(fn (Party $r) => $r->is_company)->schema([
                 Infolists\Components\TextEntry::make('license_number')->label(__('License number'))->placeholder('—'),
@@ -148,7 +178,9 @@ abstract class PartyResource extends Resource
         return $table->defaultSort('code')
             ->columns([
                 Tables\Columns\TextColumn::make('code')->label(__('Code'))->searchable()->sortable()->weight('bold'),
-                Tables\Columns\TextColumn::make('name_ar')->formatStateUsing(\App\Support\Localized::name())->label(__('Name'))->searchable(['name_ar', 'name_en'])->description(fn (Party $record) => $record->name_en),
+                Tables\Columns\TextColumn::make('name_ar')->formatStateUsing(\App\Support\Localized::name())->label(__('Name'))->searchable(['name_ar', 'name_en'])->description(fn (Party $record) => $record->parent_id ? __('Branch of :p', ['p' => $record->parent?->name]) : $record->name_en),
+                Tables\Columns\TextColumn::make('has_branches')->label(__('Branches'))->badge()->color('info')->toggleable()
+                    ->state(fn (Party $record) => $record->has_branches ? __('Main · :n branches', ['n' => $record->branches()->count()]) : null)->placeholder(''),
                 Tables\Columns\TextColumn::make('trn')->label(__('TRN'))->searchable()->toggleable()->placeholder('—'),
                 Tables\Columns\TextColumn::make('taxCode.code')->label(__('Tax'))->badge()->color('gray')->toggleable(),
                 Tables\Columns\TextColumn::make('phone')->label(__('Phone'))->toggleable()->placeholder('—'),
@@ -162,6 +194,9 @@ abstract class PartyResource extends Resource
                 Tables\Columns\IconColumn::make('is_active')->label(__('Active'))->boolean(),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('parent_id')->label(__('Branches of'))->searchable()
+                    ->options(fn () => Party::where('company_id', Options::companyId())->where('type', static::partyType())->where('has_branches', true)
+                        ->orderBy('code')->get()->mapWithKeys(fn ($p) => [$p->id => $p->label])->all()),
                 Tables\Filters\TernaryFilter::make('is_active')->label(__('Active')),
                 Tables\Filters\TernaryFilter::make('is_related_party')->label(__('Related party')),
                 Tables\Filters\Filter::make('license_alert')->label(__('License expired or expiring'))->query(fn (Builder $q) => $q->licenseAlerts()),

@@ -54,7 +54,7 @@ abstract class InvoicesByParty extends TableReport
             ->when($this->from, fn ($q, $d) => $q->whereDate('date', '>=', $d))
             ->when($this->to, fn ($q, $d) => $q->whereDate('date', '<=', $d))
             ->when($this->branch, fn ($q, $b) => $q->where('branch_id', $b))
-            ->when($this->party, fn ($q, $p) => $q->where('party_id', $p))
+            ->when($this->party, fn ($q, $p) => $q->whereIn('party_id', Party::find($p)?->familyIds() ?? [$p]))
             ->orderBy('date')->orderBy('number')->get();
     }
 
