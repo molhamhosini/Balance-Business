@@ -11,7 +11,7 @@
 <style>
 :root{--brand:#0f766e;--brand-soft:#e6f2f1;--line:#d7dee5;--muted:#5b6b7b;--ink:#111827}
 *{box-sizing:border-box}
-html,body{margin:0;background:#e9edf1;color:var(--ink);font-family:{!! $lang === 'en' ? '"Segoe UI",Arial,' : '' !!}Tahoma,"Segoe UI",Arial,sans-serif;font-size:12.5px;line-height:1.55}
+html,body{margin:0;background:#e9edf1;color:var(--ink);font-family:{!! $lang === 'en' ? '"Segoe UI",Arial,' : '' !!}Tahoma,"Segoe UI",Arial,sans-serif;font-size:14px;line-height:1.55}
 .toolbar{max-width:210mm;margin:16px auto 0;display:flex;gap:8px;justify-content:flex-start}
 .toolbar button{background:var(--brand);color:#fff;border:0;border-radius:6px;padding:8px 18px;font:inherit;font-weight:bold;cursor:pointer}
 .page{width:210mm;min-height:297mm;margin:12px auto 24px;background:#fff;padding:14mm 14mm 12mm;box-shadow:0 2px 14px rgba(0,0,0,.12);display:flex;flex-direction:column}
@@ -19,13 +19,13 @@ html,body{margin:0;background:#e9edf1;color:var(--ink);font-family:{!! $lang ===
 .n{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
 .co{display:flex;gap:12px;align-items:flex-start;max-width:58%}
-.co img{max-height:78px;max-width:150px;object-fit:contain}
-.co h1{margin:0 0 2px;font-size:17px}
+.co img{max-height:110px;max-width:210px;object-fit:contain}
+.co h1{margin:0 0 2px;font-size:19px}
 .co .en{font-weight:bold;color:var(--muted);margin-bottom:2px}
 .co div{color:var(--muted)}
 .doc{min-width:72mm;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .doc .t{background:var(--brand);color:#fff;text-align:center;padding:8px 10px}
-.doc .t b{display:block;font-size:17px}
+.doc .t b{display:block;font-size:19px}
 .doc .t span{font-size:11.5px;opacity:.9;letter-spacing:.5px}
 .doc table{width:100%;border-collapse:collapse}
 .doc td{padding:5px 10px;border-top:1px solid var(--line)}
@@ -34,12 +34,12 @@ html,body{margin:0;background:#e9edf1;color:var(--ink);font-family:{!! $lang ===
 .stamp{margin:10px 0 0;padding:6px;border:2px solid #e11d48;color:#e11d48;font-weight:bold;text-align:center;border-radius:6px}
 .parties{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 14px}
 .box{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
-.box h3{margin:0 0 6px;font-size:11px;color:var(--brand);letter-spacing:.3px;border-bottom:1px solid var(--brand-soft);padding-bottom:4px}
-.box .name{font-weight:bold;font-size:13.5px}
+.box h3{margin:0 0 6px;font-size:12.5px;color:var(--brand);letter-spacing:.3px;border-bottom:1px solid var(--brand-soft);padding-bottom:4px}
+.box .name{font-weight:bold;font-size:15px}
 .box div{margin:1px 0}
 .lbl{color:var(--muted)}
 table.lines{width:100%;border-collapse:collapse}
-table.lines th{background:var(--brand);color:#fff;font-weight:bold;padding:7px 8px;text-align:start;font-size:11.5px;line-height:1.3}
+table.lines th{background:var(--brand);color:#fff;font-weight:bold;padding:7px 8px;text-align:start;font-size:13px;line-height:1.3}
 table.lines td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 table.lines tbody tr:nth-child(even) td{background:#f7f9fb}
 table.lines .num{text-align:end}
@@ -48,20 +48,20 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
 .notes{flex:1;color:var(--muted)}
 .notes .footer{white-space:pre-line;border:1px dashed var(--line);border-radius:8px;padding:8px 10px;color:var(--ink)}
 .totwrap{width:80mm}
-.words{margin-top:6px;padding:6px 10px;background:#f3f7f7;border-radius:6px;font-weight:bold;color:#0f5f58;font-size:12px}
+.words{margin-top:6px;padding:6px 10px;background:#f3f7f7;border-radius:6px;font-weight:bold;color:#0f5f58;font-size:13.5px}
 .totals{width:100%;border:1px solid var(--line);border-radius:8px;overflow:hidden;border-collapse:separate;border-spacing:0}
 .totals td{padding:7px 10px;border-bottom:1px solid var(--line)}
 .totals td:last-child{text-align:end;font-weight:bold}
-.totals tr:last-child td{border-bottom:0;background:var(--brand);color:#fff;font-size:14px}
+.totals tr:last-child td{border-bottom:0;background:var(--brand);color:#fff;font-size:16px}
 .totals tr:last-child .el,.doc .t .el{color:#e6f2f1}
 .rc{margin-top:8px;font-weight:bold}
 .spacer{flex:1}
-.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:18px}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}
 .sign div{text-align:center;color:var(--muted)}
 .sign .sig-space{display:flex;align-items:flex-end;justify-content:center;gap:8px;height:92px;border-bottom:1px solid #9aa7b4;margin-bottom:6px}
 .sign .sig-space .cstamp{max-height:90px;max-width:45%}.sign .sig-space .sig{max-height:62px;max-width:50%}
 .sign .signer{color:var(--ink,#111)}
-.foot{margin-top:18px;padding-top:8px;border-top:2px solid var(--brand);display:flex;justify-content:space-between;color:var(--muted);font-size:10.5px}
+.foot{margin-top:18px;padding-top:8px;border-top:2px solid var(--brand);display:flex;justify-content:space-between;color:var(--muted);font-size:11.5px}
 @page{size:A4;margin:0}
 @media print{
   html,body{background:#fff}
@@ -149,7 +149,7 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
     </div>
   </div>
 
-  <div class="spacer"></div>
+
   @php($sg = \App\Support\InvoiceText::signer($inv, $lang))
   <div class="sign">
     <div><span class="sig-space"></span>{{ $inv->isSale() ? $t['received_by'] : $t['supplier'] }}</div>

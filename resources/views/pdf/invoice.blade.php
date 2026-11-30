@@ -9,31 +9,31 @@
 <html lang="{{ $lang }}" dir="{{ $lang === 'en' ? 'ltr' : 'rtl' }}">
 <head><meta charset="utf-8">
 <style>
-body{font-family:tajawal;color:#111;font-size:9.5pt}
+body{font-family:tajawal;color:#111;font-size:10.5pt}
 table{width:100%;border-collapse:collapse}
 .head td{vertical-align:top;border:0;padding:0}
-h1{margin:0 0 3px;font-size:15pt}
+h1{margin:0 0 3px;font-size:16pt}
 .head .muted{line-height:1.45}
-.title{font-size:14pt;color:#fff;background:#0f766e;padding:6px;font-weight:bold;text-align:center}
+.title{font-size:15pt;color:#fff;background:#0f766e;padding:6px;font-weight:bold;text-align:center}
 .doc td{border:0.5px solid #d7dee5;padding:4px 6px}
 .doc td.v{text-align:{{ $end }};font-weight:bold}
 .muted{color:#5b6b7b}
 .stamp{color:#e11d48;font-weight:bold;font-size:12pt;text-align:center;border:1.5px solid #e11d48;padding:4px;margin-top:8px}
 .box{border:0.5px solid #d7dee5;padding:8px 10px;vertical-align:top;line-height:1.5}
-.bh{font-size:10pt;font-weight:bold;color:#0f766e;border-bottom:0.6px solid #cfe6e3;padding-bottom:3px;margin-bottom:4px}
+.bh{font-size:11pt;font-weight:bold;color:#0f766e;border-bottom:0.6px solid #cfe6e3;padding-bottom:3px;margin-bottom:4px}
 .box h3{margin:0 0 4px;font-size:9.5pt;color:#0f766e}
 .lines th{background:#0f766e;color:#fff;border:0.5px solid #0f766e;padding:6px;text-align:{{ $start }};font-weight:bold}
 .lines td{border-bottom:0.5px solid #d7dee5;padding:5px;text-align:{{ $start }}}
 .lines .n{text-align:{{ $end }};white-space:nowrap}
 .tot td{border:0.5px solid #d7dee5;padding:5px}
 .tot td.v{text-align:{{ $end }};font-weight:bold}
-.tot tr.g td{background:#0f766e;color:#fff;font-weight:bold;font-size:11pt}
-.tot td.words{text-align:{{ $start }};font-weight:bold;color:#0f5f58;background:#f3f7f7;font-size:9pt}
+.tot tr.g td{background:#0f766e;color:#fff;font-weight:bold;font-size:12pt}
+.tot td.words{text-align:{{ $start }};font-weight:bold;color:#0f5f58;background:#f3f7f7;font-size:10pt}
 .sign td{border:0;border-top:0.5px solid #9aa7b4;text-align:center;color:#5b6b7b;padding-top:4px;vertical-align:top}
-.foot{margin-top:14px;font-size:8pt;color:#5b6b7b;border-top:1.5px solid #0f766e;padding-top:4px}
+.foot{margin-top:14px;font-size:8.5pt;color:#5b6b7b;border-top:1.5px solid #0f766e;padding-top:4px}
 </style></head>
 <body>
-@php([$lw, $lh] = \App\Support\ReportPdf::logoSize($logo, 22, 38))
+@php([$lw, $lh] = \App\Support\ReportPdf::logoSize($logo, 30, 52))
 <table class="head"><tr>
   @if($logo)<td style="width:{{ $lw + 4 }}mm;vertical-align:middle"><img src="{{ $logo }}" width="{{ $lw }}mm" height="{{ $lh }}mm"></td>@endif
   <td style="vertical-align:middle">
