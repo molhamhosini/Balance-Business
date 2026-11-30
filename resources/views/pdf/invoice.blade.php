@@ -30,9 +30,17 @@ h1{margin:0 0 3px;font-size:16pt}
 .tot tr.g td{background:#0f766e;color:#fff;font-weight:bold;font-size:12pt}
 .tot td.words{text-align:{{ $start }};font-weight:bold;color:#0f5f58;background:#f3f7f7;font-size:10pt}
 .sign td{border:0;border-top:0.5px solid #9aa7b4;text-align:center;color:#5b6b7b;padding-top:4px;vertical-align:top}
-.foot{margin-top:14px;font-size:8.5pt;color:#5b6b7b;border-top:1.5px solid #0f766e;padding-top:4px}
+.foot{margin-top:0;font-size:8.5pt;color:#5b6b7b;border-top:1.5px solid #0f766e;padding-top:4px}
 </style></head>
 <body>
+<htmlpagefooter name="invfoot">
+<table class="foot" style="width:100%"><tr>
+  <td style="border:0;padding:4px 0 0;text-align:{{ $start }}">{{ \App\Support\InvoiceText::name($c, $lang) }}@if($c->trn) · {{ $t['trn'] }} {{ $c->trn }}@endif</td>
+  <td style="border:0;padding:4px 0 0;text-align:{{ $end }}">{{ \App\Support\ReportPdf::ltrDates(\App\Support\InvoiceText::printedBy($lang)) }}</td>
+  <td style="border:0;padding:4px 0 0;text-align:{{ $end }};width:12%">{PAGENO} / {nbpg}</td>
+</tr></table>
+</htmlpagefooter>
+<sethtmlpagefooter name="invfoot" value="on" />
 @php([$lw, $lh] = \App\Support\ReportPdf::logoSize($logo, 30, 52))
 <table class="head"><tr>
   @if($logo)<td style="width:{{ $lw + 4 }}mm;vertical-align:middle"><img src="{{ $logo }}" width="{{ $lw }}mm" height="{{ $lh }}mm"></td>@endif
@@ -112,8 +120,5 @@ h1{margin:0 0 3px;font-size:16pt}
   <td style="width:44%">{{ $inv->isSale() ? $t['issued_by'] : $t['approved_by'] }}@if($sg)<br><span style="color:#111;font-weight:bold">{{ $sg['name'] }}</span>@if($sg['role']) <span>({{ $sg['role'] }})</span>@endif @endif</td>
 </tr>
 </table>
-<table class="foot" style="width:100%"><tr>
-  <td style="border:0;padding:4px 0 0;text-align:{{ $start }}">{{ \App\Support\InvoiceText::name($c, $lang) }}@if($c->trn) · {{ $t['trn'] }} {{ $c->trn }}@endif</td>
-  <td style="border:0;padding:4px 0 0;text-align:{{ $end }}">{{ \App\Support\ReportPdf::ltrDates(\App\Support\InvoiceText::printedBy($lang)) }}</td>
-</tr></table>
+
 </body></html>

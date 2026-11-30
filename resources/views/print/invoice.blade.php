@@ -155,6 +155,7 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
     <div><span class="sig-space"></span>{{ $inv->isSale() ? $t['received_by'] : $t['supplier'] }}</div>
     <div><span class="sig-space">@if($sg && $sg['stamp'])<img class="cstamp" src="{{ $sg['stamp'] }}" alt="">@endif @if($sg && $sg['signature'])<img class="sig" src="{{ $sg['signature'] }}" alt="">@endif</span>{{ $inv->isSale() ? $t['issued_by'] : $t['approved_by'] }}@if($sg)<br><b class="signer">{{ $sg['name'] }}</b>@if($sg['role']) ({{ $sg['role'] }})@endif @endif</div>
   </div>
+  <div class="spacer"></div>
   <div class="foot"><span>{{ \App\Support\InvoiceText::name($c, $lang) }}@if($c->trn) · {{ $t['trn'] }} <span class="n">{{ $c->trn }}</span>@endif</span><span>{{ \App\Support\InvoiceText::printedBy($lang) }}</span></div>
 </div>
 </body></html>

@@ -22,9 +22,8 @@ class InvoiceExport
 
     protected static function mpdf(string $format, string $dir = 'rtl'): \Mpdf\Mpdf
     {
-        $mpdf = \App\Support\ReportPdf::mpdf($format, ['margin_top' => 10, 'margin_bottom' => 12, 'margin_left' => 10, 'margin_right' => 10]);
+        $mpdf = \App\Support\ReportPdf::mpdf($format, ['margin_top' => 10, 'margin_bottom' => 18, 'margin_footer' => 6, 'margin_left' => 10, 'margin_right' => 10]);
         $mpdf->SetDirectionality($dir);
-        $mpdf->setFooter('{PAGENO} / {nbpg}');
 
         return $mpdf;
     }
