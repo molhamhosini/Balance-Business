@@ -15,7 +15,8 @@ class CashFlow extends TableReport
 
     public function mount(): void
     {
-        $this->from ??= now()->startOfYear()->toDateString();
+        $this->from ??= $this->fiscalStart();
+        $this->to ??= $this->fiscalTo();
         parent::mount();
     }
 

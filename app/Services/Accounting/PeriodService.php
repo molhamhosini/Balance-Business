@@ -18,11 +18,20 @@ class PeriodService
 {
     public function __construct(private PostingService $posting) {}
 
-    /** Fiscal year with 12 monthly periods from any start date (§1). */
-    public function createYear(Company $company, string $startDate, ?string $name = null): FiscalYear
+    /**
+     * Fiscal year with monthly periods (§1). The end date defaults to 12 months after the start
+     * but can be changed (a short or long year, up to 24 months); the last period ends on it.
+     */
+    public function createYear(Company $company, string $startDate, ?string $name = null, ?string $endDate = null): FiscalYear
     {
         $start = CarbonImmutable::parse($startDate)->startOfDay();
-        $end = $start->addMonthsNoOverflow(12)->subDay();
+        $end = $endDate ? CarbonImmutable::parse($endDate)->startOfDay() : $start->addMonthsNoOverflow(12)->subDay();
+        if ($end->lt($start)) {
+            throw new AccountingException(__('The end date must be after the start date.'));
+        }
+        if ($end->gt($start->addMonthsNoOverflow(24)->subDay())) {
+            throw new AccountingException(__('A fiscal year cannot be longer than 24 months.'));
+        }
         $overlap = FiscalYear::where('company_id', $company->id)
             ->whereDate('start_date', '<=', $end)->whereDate('end_date', '>=', $start)->exists();
         if ($overlap) {
@@ -35,11 +44,11 @@ class PeriodService
                 'name' => $name ?? ($start->year === $end->year ? (string) $start->year : $start->year.'/'.$end->year),
                 'start_date' => $start, 'end_date' => $end,
             ]);
-            for ($i = 0; $i < 12; $i++) {
-                $ps = $start->addMonthsNoOverflow($i);
+            for ($i = 0, $ps = $start; $ps->lte($end); $i++, $ps = $start->addMonthsNoOverflow($i)) {
+                $pe = $ps->addMonthsNoOverflow(1)->subDay();
                 FiscalPeriod::create([
                     'company_id' => $company->id, 'fiscal_year_id' => $year->id, 'number' => $i + 1,
-                    'start_date' => $ps, 'end_date' => $ps->addMonthsNoOverflow(1)->subDay(),
+                    'start_date' => $ps, 'end_date' => $pe->gt($end) ? $end : $pe,
                 ]);
             }
 
@@ -73,12 +82,11 @@ class PeriodService
     }
 
     /**
-     * Year-end close (§6.6): one closing entry moving every revenue, COGS and expense
-     * balance to retained earnings, dated the last day of the year; then periods are
-     * locked and the next year is opened. Balance-sheet balances carry forward by
-     * construction because balance-sheet reports are cumulative.
+     * Year-end close, step 1 of 3 (§6.6): build the closing entry as a DRAFT for review. It moves every
+     * revenue, COGS and expense balance of the year to retained earnings, dated the last day of the year.
+     * Calling it again refreshes the draft.
      */
-    public function closeYear(FiscalYear $year, User $user): JournalEntry
+    public function prepareClosing(FiscalYear $year, User $user): JournalEntry
     {
         $this->posting->authorize($user, Perm::YEAR_CLOSE);
         if ($year->isClosed()) {
@@ -87,57 +95,188 @@ class PeriodService
         $company = $year->company;
         $re = $company->systemAccount('retained_earnings')
             ?? throw new AccountingException(__('Bind the retained earnings account in settings first.'));
-        if (JournalEntry::where('company_id', $company->id)->where('status', 'draft')->whereBetween('date', [$year->start_date, $year->end_date])->exists()) {
+        if (JournalEntry::where('company_id', $company->id)->where('status', 'draft')->where('type', '!=', 'closing')
+            ->whereBetween('date', [$year->start_date->toDateString(), $year->end_date->toDateString()])->exists()) {
             throw new AccountingException(__('Post or delete all drafts in this year before closing it.'));
         }
-        $branch = $company->branches()->orderBy('id')->firstOrFail();
 
-        return DB::transaction(function () use ($year, $user, $company, $re, $branch) {
-            // Ensure the last period is open for the closing entry.
-            $last = $year->periods()->orderByDesc('number')->first();
-            $last->update(['status' => 'open']);
-
-            $rows = DB::table('journal_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
-                ->join('accounts as a', 'a.id', '=', 'l.account_id')
-                ->where('e.company_id', $company->id)->whereIn('e.status', ['posted', 'reversed'])
-                ->whereBetween('e.date', [$year->start_date->toDateString(), $year->end_date->toDateString()])
-                ->where('a.statement', 'income_statement')
-                ->groupBy('l.account_id')->selectRaw('l.account_id, SUM(l.debit) d, SUM(l.credit) c')->get();
-
-            $lines = [];
-            $net = 0;
-            foreach ($rows as $r) {
-                $bal = Money::toCents((string) $r->d) - Money::toCents((string) $r->c);
-                if ($bal === 0) {
-                    continue;
-                }
-                $lines[] = ['account_id' => $r->account_id, 'debit' => $bal < 0 ? Money::fromCents(-$bal) : 0, 'credit' => $bal > 0 ? Money::fromCents($bal) : 0];
-                $net += $bal;
-            }
-            if ($net !== 0) {
-                $lines[] = ['account_id' => $re->id, 'debit' => $net > 0 ? Money::fromCents($net) : 0, 'credit' => $net < 0 ? Money::fromCents(-$net) : 0, 'description' => __('Net result of the year')];
-            }
-
-            $entry = JournalEntry::create([
-                'company_id' => $company->id, 'branch_id' => $branch->id, 'type' => 'closing',
+        return DB::transaction(function () use ($year, $user, $company, $re) {
+            $entry = $year->closing_entry_id ? JournalEntry::where('status', 'draft')->find($year->closing_entry_id) : null;
+            $entry ??= JournalEntry::create([
+                'company_id' => $company->id, 'branch_id' => $company->branches()->orderBy('id')->firstOrFail()->id, 'type' => 'closing',
                 'date' => $year->end_date->toDateString(), 'description' => __('Year-end closing :y', ['y' => $year->name]),
                 'source_type' => $year->getMorphClass(), 'source_id' => $year->id, 'created_by' => $user->id,
             ]);
-            if (count($lines) >= 2) {
-                $this->posting->replaceLines($entry, $lines);
-                $this->posting->post($entry, $user, system: true);
+            $lines = $this->closingLines($year, $re->id);
+            if (count($lines) < 2) {
+                throw new AccountingException(__('There is nothing to close: revenue and expense accounts have no balance this year.'));
             }
+            $this->posting->replaceLines($entry, $lines);
+            $year->update(['closing_entry_id' => $entry->id]);
+            AuditLog::record('year_closing_prepared', $year, null, ['entry' => $entry->id]);
 
+            return $entry->fresh();
+        });
+    }
+
+    /**
+     * Step 2: the user reviewed the closing draft and posts it. The year's periods are locked and the
+     * opening entry of the next year is prepared as a draft for review. Returns that opening draft.
+     */
+    public function postClosing(JournalEntry $entry, User $user): JournalEntry
+    {
+        $this->posting->authorize($user, Perm::YEAR_CLOSE);
+        $year = $this->yearOf($entry, 'closing');
+        $re = $year->company->systemAccount('retained_earnings');
+        $fresh = $this->closingLines($year, $re->id);
+        $now = $entry->lines()->get()->map(fn ($l) => [$l->account_id, Money::toCents($l->debit), Money::toCents($l->credit)])->sort()->values()->all();
+        $want = collect($fresh)->map(fn ($l) => [$l['account_id'], Money::toCents((string) $l['debit']), Money::toCents((string) $l['credit'])])->sort()->values()->all();
+        if ($now != $want) { // something was posted in the year after the draft was built
+            $this->posting->replaceLines($entry, $fresh);
+            throw new AccountingException(__('Balances changed since the closing entry was prepared. It has been refreshed; review it and post again.'));
+        }
+
+        return DB::transaction(function () use ($entry, $user, $year) {
+            $last = $year->periods()->reorder('number', 'desc')->first();
+            $last->update(['status' => 'open']); // the closing entry is dated in the last period
+            $this->posting->post($entry, $user, system: true);
             $year->periods()->update(['status' => 'closed', 'closed_by' => $user->id, 'closed_at' => now()]);
             $year->update(['status' => 'closed', 'closing_entry_id' => $entry->id]);
-            AuditLog::record('year_closed', $year, ['status' => 'open'], ['status' => 'closed', 'entry' => $entry->number, 'net' => Money::fromCents(-$net)]);
+            AuditLog::record('year_closed', $year, ['status' => 'open'], ['status' => 'closed', 'entry' => $entry->fresh()->number]);
 
-            $next = $year->end_date->copy()->addDay()->toDateString();
-            if (! FiscalYear::where('company_id', $company->id)->whereDate('start_date', $next)->exists()) {
-                $this->createYear($company, $next);
+            return $this->prepareOpening($year, $user);
+        });
+    }
+
+    /**
+     * Opening entry of the year after $year, as a draft: every balance-sheet account (per customer /
+     * supplier on control accounts) with its balance at year end. Balances already carry forward in the
+     * books, so this entry is a reviewed record of them: approving it does not post it again.
+     */
+    public function prepareOpening(FiscalYear $year, User $user): JournalEntry
+    {
+        $company = $year->company;
+        $date = $year->end_date->copy()->addDay()->toDateString();
+        $existing = JournalEntry::where('company_id', $company->id)->where('type', 'opening')->where('source_type', $year->getMorphClass())
+            ->where('source_id', $year->id)->first();
+        if ($existing && $existing->status !== 'draft') {
+            return $existing;
+        }
+        $rows = DB::table('journal_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
+            ->join('accounts as a', 'a.id', '=', 'l.account_id')
+            ->where('e.company_id', $company->id)->whereIn('e.status', ['posted', 'reversed'])
+            ->where('e.date', '<=', $year->end_date->toDateString())->where('a.statement', 'balance_sheet')
+            ->leftJoin('parties as p', 'p.id', '=', 'l.party_id')
+            ->groupBy('l.account_id', 'l.party_id', 'a.code', 'p.code', 'p.name_ar')->orderBy('a.code')->orderBy('p.code')
+            ->selectRaw('l.account_id, l.party_id, p.code as party_code, p.name_ar as party_name, SUM(l.debit) d, SUM(l.credit) c')->get();
+        $lines = [];
+        $net = 0;
+        foreach ($rows as $r) {
+            $bal = Money::toCents((string) $r->d) - Money::toCents((string) $r->c);
+            if ($bal === 0) {
+                continue;
+            }
+            $net += $bal;
+            $lines[] = ['account_id' => $r->account_id, 'party_id' => $r->party_id,
+                'description' => __('Balance brought forward').($r->party_id ? ' — '.$r->party_code.' '.$r->party_name : ''),
+                'debit' => $bal > 0 ? Money::fromCents($bal) : 0, 'credit' => $bal < 0 ? Money::fromCents(-$bal) : 0];
+        }
+        if ($net !== 0) { // results of years before the system that were never closed
+            $re = $company->systemAccount('retained_earnings');
+            $lines[] = ['account_id' => $re->id, 'description' => __('Balance brought forward'),
+                'debit' => $net < 0 ? Money::fromCents(-$net) : 0, 'credit' => $net > 0 ? Money::fromCents($net) : 0];
+        }
+
+        return DB::transaction(function () use ($existing, $company, $year, $user, $date, $lines) {
+            $entry = $existing ?? JournalEntry::create([
+                'company_id' => $company->id, 'branch_id' => $company->branches()->orderBy('id')->firstOrFail()->id, 'type' => 'opening',
+                'date' => $date, 'description' => __('Opening balances :y', ['y' => CarbonImmutable::parse($date)->format('Y-m-d')]),
+                'source_type' => $year->getMorphClass(), 'source_id' => $year->id, 'created_by' => $user->id,
+            ]);
+            if ($lines) {
+                $this->posting->replaceLines($entry, $lines);
             }
 
-            return $entry;
+            return $entry->fresh();
         });
+    }
+
+    /**
+     * Step 3: the user reviewed the opening entry and approves it. The next fiscal year is created
+     * (12 months by default) if it does not exist yet, and the entry is numbered and marked approved.
+     */
+    public function approveOpening(JournalEntry $entry, User $user, ?string $endDate = null): FiscalYear
+    {
+        $this->posting->authorize($user, Perm::YEAR_CLOSE);
+        $prev = $this->yearOf($entry, 'opening');
+        if (! $prev->isClosed()) {
+            throw new AccountingException(__('Post the closing entry of :y first.', ['y' => $prev->name]));
+        }
+        $company = $prev->company;
+
+        return DB::transaction(function () use ($entry, $user, $company) {
+            $date = $entry->date->toDateString();
+            $next = FiscalYear::where('company_id', $company->id)->whereDate('start_date', $date)->first()
+                ?? $this->createYear($company, $date);
+            $entry->forceFill([
+                'status' => 'approved', 'number' => $this->sequences()->next($company->id, 'OPN', (int) $entry->date->format('Y')),
+                'posted_by' => $user->id, 'posted_at' => now(),
+            ])->save();
+            AuditLog::record('opening_approved', $entry, ['status' => 'draft'], ['status' => 'approved', 'year' => $next->name]);
+
+            return $next;
+        });
+    }
+
+    /** Discard a closing draft (e.g. to correct the year first). */
+    public function discardClosing(JournalEntry $entry, User $user): void
+    {
+        $this->posting->authorize($user, Perm::YEAR_CLOSE);
+        $year = $this->yearOf($entry, 'closing');
+        DB::transaction(function () use ($entry, $year) {
+            $year->update(['closing_entry_id' => null]);
+            $entry->lines()->delete();
+            $entry->delete();
+        });
+    }
+
+    private function yearOf(JournalEntry $entry, string $type): FiscalYear
+    {
+        if ($entry->type !== $type || $entry->status !== 'draft' || $entry->source_type !== (new FiscalYear)->getMorphClass()) {
+            throw new AccountingException(__('Only a draft year-end entry can be used here.'));
+        }
+
+        return FiscalYear::findOrFail($entry->source_id);
+    }
+
+    /** Lines moving the year's income-statement balances to retained earnings. */
+    private function closingLines(FiscalYear $year, int $retainedEarningsId): array
+    {
+        $rows = DB::table('journal_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
+            ->join('accounts as a', 'a.id', '=', 'l.account_id')
+            ->where('e.company_id', $year->company_id)->whereIn('e.status', ['posted', 'reversed'])
+            ->whereBetween('e.date', [$year->start_date->toDateString(), $year->end_date->toDateString()])
+            ->where('a.statement', 'income_statement')
+            ->groupBy('l.account_id')->orderBy('l.account_id')->selectRaw('l.account_id, SUM(l.debit) d, SUM(l.credit) c')->get();
+        $lines = [];
+        $net = 0;
+        foreach ($rows as $r) {
+            $bal = Money::toCents((string) $r->d) - Money::toCents((string) $r->c);
+            if ($bal === 0) {
+                continue;
+            }
+            $lines[] = ['account_id' => $r->account_id, 'debit' => $bal < 0 ? Money::fromCents(-$bal) : 0, 'credit' => $bal > 0 ? Money::fromCents($bal) : 0];
+            $net += $bal;
+        }
+        if ($net !== 0) {
+            $lines[] = ['account_id' => $retainedEarningsId, 'debit' => $net > 0 ? Money::fromCents($net) : 0, 'credit' => $net < 0 ? Money::fromCents(-$net) : 0, 'description' => __('Net result of the year')];
+        }
+
+        return $lines;
+    }
+
+    private function sequences(): SequenceService
+    {
+        return app(SequenceService::class);
     }
 }

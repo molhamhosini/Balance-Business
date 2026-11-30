@@ -43,9 +43,31 @@ abstract class ReportPage extends Page implements HasForms
 
     public function mount(): void
     {
-        $this->from ??= now()->startOfMonth()->toDateString();
-        $this->to ??= now()->endOfMonth()->toDateString();
+        $y = $this->fiscalYear();
+        $inYear = ! $y || (now()->toDateString() >= $y->start_date->toDateString() && now()->toDateString() <= $y->end_date->toDateString());
+        $this->from ??= $inYear ? now()->startOfMonth()->toDateString() : $y->start_date->toDateString();
+        $this->to ??= $inYear ? now()->endOfMonth()->toDateString() : $y->end_date->toDateString();
         $this->form->fill($this->formState());
+    }
+
+    /** Reports open on the current open fiscal year; any range across years can still be chosen. */
+    protected function fiscalYear(): ?\App\Models\FiscalYear
+    {
+        return once(fn () => $this->company()->currentFiscalYear());
+    }
+
+    protected function fiscalStart(): string
+    {
+        return $this->fiscalYear()?->start_date->toDateString() ?? now()->startOfYear()->toDateString();
+    }
+
+    /** Today, or the end of the open year when today is outside it. */
+    protected function fiscalTo(): string
+    {
+        $y = $this->fiscalYear();
+        $today = now()->toDateString();
+
+        return $y && ($today > $y->end_date->toDateString() || $today < $y->start_date->toDateString()) ? $y->end_date->toDateString() : $today;
     }
 
     protected function formState(): array

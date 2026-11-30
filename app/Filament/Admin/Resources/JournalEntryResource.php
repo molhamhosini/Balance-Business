@@ -150,7 +150,7 @@ class JournalEntryResource extends Resource
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->numeric(2, locale: 'en')->label('')),
                 Tables\Columns\TextColumn::make('status')->label(__('Status'))->badge()
                     ->formatStateUsing(fn ($state) => __(JournalEntry::STATUSES[$state] ?? $state))
-                    ->color(fn ($state) => match ($state) { 'posted' => 'success', 'reversed' => 'danger', default => 'gray' }),
+                    ->color(fn ($state) => match ($state) { 'posted' => 'success', 'reversed' => 'danger', 'approved' => 'info', default => 'gray' }),
                 Tables\Columns\TextColumn::make('creator.name')->label(__('Entered by'))->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
@@ -181,6 +181,49 @@ class JournalEntryResource extends Resource
             ->visible(fn (JournalEntry $record) => $record->isDraft() && ! $record->isAutomatic() && auth()->user()->can(Perm::ENTRIES_POST))
             ->requiresConfirmation()->modalDescription(__('After posting the entry cannot be edited or deleted; only reversed.'))
             ->action(fn (JournalEntry $record, $livewire) => static::attempt(fn () => app(PostingService::class)->post($record, auth()->user()), __('Entry posted')) && $livewire->refreshRecord());
+    }
+
+    /** Year end: post the reviewed closing draft, then open the opening entry draft it produces. */
+    public static function postClosingAction(): \Filament\Actions\Action
+    {
+        return \Filament\Actions\Action::make('postClosing')->label(__('Post closing entry'))->icon('heroicon-o-lock-closed')->color('primary')
+            ->visible(fn (JournalEntry $record) => $record->isYearEndDraft('closing') && auth()->user()->can(Perm::YEAR_CLOSE))
+            ->requiresConfirmation()->modalHeading(__('Post closing entry'))
+            ->modalDescription(__('The year is locked and the opening entry of the next year is prepared for your review.'))
+            ->action(function (JournalEntry $record, $livewire) {
+                $opening = null;
+                if (static::attempt(function () use ($record, &$opening) { $opening = app(\App\Services\Accounting\PeriodService::class)->postClosing($record, auth()->user()); }, __('Year closed. Review the opening entry.'))) {
+                    $livewire->redirect(static::getUrl('view', ['record' => $opening]), navigate: true);
+                } else {
+                    $livewire->refreshRecord();
+                }
+            });
+    }
+
+    public static function discardClosingAction(): \Filament\Actions\Action
+    {
+        return \Filament\Actions\Action::make('discardClosing')->label(__('Discard draft'))->icon('heroicon-o-trash')->color('gray')
+            ->visible(fn (JournalEntry $record) => $record->isYearEndDraft('closing') && auth()->user()->can(Perm::YEAR_CLOSE))
+            ->requiresConfirmation()
+            ->action(function (JournalEntry $record, $livewire) {
+                if (static::attempt(fn () => app(\App\Services\Accounting\PeriodService::class)->discardClosing($record, auth()->user()), __('Draft discarded'))) {
+                    $livewire->redirect(FiscalYearResource::getUrl('index'), navigate: true);
+                }
+            });
+    }
+
+    /** Year end: approve the reviewed opening entry; this creates the new fiscal year. */
+    public static function approveOpeningAction(): \Filament\Actions\Action
+    {
+        return \Filament\Actions\Action::make('approveOpening')->label(__('Approve opening entry'))->icon('heroicon-o-check-badge')->color('primary')
+            ->visible(fn (JournalEntry $record) => $record->isYearEndDraft('opening') && auth()->user()->can(Perm::YEAR_CLOSE))
+            ->requiresConfirmation()->modalHeading(__('Approve opening entry'))
+            ->modalDescription(__('The new fiscal year is created and becomes the open year. Balances carry forward automatically, so they are not posted twice.'))
+            ->action(function (JournalEntry $record, $livewire) {
+                if (static::attempt(fn () => app(\App\Services\Accounting\PeriodService::class)->approveOpening($record, auth()->user()), __('Opening entry approved. The new fiscal year is open.'))) {
+                    $livewire->redirect(FiscalYearResource::getUrl('index'), navigate: true);
+                }
+            });
     }
 
     public static function reverseAction(): \Filament\Actions\Action

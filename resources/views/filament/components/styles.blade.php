@@ -1,4 +1,8 @@
 <style>
+/* Current fiscal year badge in the top bar */
+.bb-fy{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600;background:rgb(240 253 250);color:rgb(15 118 110);border:1px solid rgb(153 209 203);white-space:nowrap}
+.bb-fy.closed{background:rgb(249 250 251);color:rgb(75 85 99);border-color:rgb(229 231 235)}
+@media (max-width:640px){.bb-fy{display:none}}
 /* Document status bar (draft → posted → cancelled), shown at the top right of every document */
 .bb-statusbar{display:flex;flex-wrap:wrap;gap:0;justify-content:flex-end}
 .bb-statusbar span{position:relative;padding:6px 18px 6px 22px;font-size:13px;font-weight:600;background:rgb(241 245 249);color:rgb(100 116 139);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%,10px 50%);margin-inline-start:-6px}

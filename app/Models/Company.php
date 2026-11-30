@@ -31,6 +31,17 @@ class Company extends Model implements HasCurrentTenantLabel
     public function branches(): HasMany { return $this->hasMany(Branch::class); }
     public function accounts(): HasMany { return $this->hasMany(Account::class); }
     public function fiscalYears(): HasMany { return $this->hasMany(FiscalYear::class); }
+
+    /** The year the program works in: the open year containing today, else the latest open year, else the latest year. */
+    public function currentFiscalYear(): ?FiscalYear
+    {
+        $today = now()->toDateString();
+        $open = $this->fiscalYears()->where('status', 'open');
+
+        return (clone $open)->whereDate('start_date', '<=', $today)->whereDate('end_date', '>=', $today)->first()
+            ?? (clone $open)->orderByDesc('start_date')->first()
+            ?? $this->fiscalYears()->orderByDesc('start_date')->first();
+    }
     public function fiscalPeriods(): HasMany { return $this->hasMany(FiscalPeriod::class); }
     public function taxCodes(): HasMany { return $this->hasMany(TaxCode::class); }
     public function journalEntries(): HasMany { return $this->hasMany(JournalEntry::class); }
