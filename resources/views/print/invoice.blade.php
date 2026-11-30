@@ -47,7 +47,9 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
 .bottom{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-top:14px}
 .notes{flex:1;color:var(--muted)}
 .notes .footer{white-space:pre-line;border:1px dashed var(--line);border-radius:8px;padding:8px 10px;color:var(--ink)}
-.totals{width:80mm;border:1px solid var(--line);border-radius:8px;overflow:hidden;border-collapse:separate;border-spacing:0}
+.totwrap{width:80mm}
+.words{margin-top:6px;padding:6px 10px;background:#f3f7f7;border-radius:6px;font-weight:bold;color:#0f5f58;font-size:12px}
+.totals{width:100%;border:1px solid var(--line);border-radius:8px;overflow:hidden;border-collapse:separate;border-spacing:0}
 .totals td{padding:7px 10px;border-bottom:1px solid var(--line)}
 .totals td:last-child{text-align:end;font-weight:bold}
 .totals tr:last-child td{border-bottom:0;background:var(--brand);color:#fff;font-size:14px}
@@ -65,7 +67,7 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
   table.lines th,.doc .t,.totals tr:last-child td,table.lines tbody tr:nth-child(even) td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   table.lines tr{page-break-inside:avoid}
 }
-@media screen and (max-width:820px){.page{width:auto;min-height:0;margin:8px;padding:16px}.head,.bottom{flex-direction:column}.co,.doc,.totals{max-width:none;width:100%}.parties{grid-template-columns:1fr}}
+@media screen and (max-width:820px){.page{width:auto;min-height:0;margin:8px;padding:16px}.head,.bottom{flex-direction:column}.co,.doc,.totals,.totwrap{max-width:none;width:100%}.parties{grid-template-columns:1fr}}
 </style></head>
 <body>
 <div class="toolbar"><button onclick="window.print()">{{ $t['print'] }}</button></div>
@@ -134,11 +136,14 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
       @if($inv->lines->contains(fn ($l) => $l->taxCode?->type === 'reverse_charge'))<div class="rc">{{ $t['reverse'] }}</div>@endif
       @if($c->invoice_footer)<div class="footer">{{ $c->invoice_footer }}</div>@endif
     </div>
+    <div class="totwrap">
     <table class="totals">
       <tr><td>{{ $t['subtotal'] }}</td><td class="n">{{ $m($inv->subtotal) }}</td></tr>
       <tr><td>{{ $t['vat_total'] }}</td><td class="n">{{ $m($inv->tax_total) }}</td></tr>
       <tr><td>{{ $t['total'] }}</td><td class="n">{{ $inv->currency ?: 'AED' }} {{ $m($inv->total) }}</td></tr>
     </table>
+    <div class="words">{{ \App\Support\AmountInWords::make($inv->total, $inv->currency, $lang) }}</div>
+    </div>
   </div>
 
   <div class="spacer"></div>

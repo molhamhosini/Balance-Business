@@ -171,7 +171,7 @@ class ScreensTest extends AccountingTestCase
             \Livewire\Livewire::test(Resources\SalesInvoiceResource\Pages\ViewInvoice::class, ['record' => $inv->getRouteKey()])
                 ->callAction('pdf_'.$lang)->assertFileDownloaded(str_replace('/', '-', $inv->number).$suffix.'.pdf');
         }
-        $en = $this->get(route('invoice.print', [$inv, 'lang' => 'en']))->assertOk()->assertSee('dir="ltr"', false)->assertSee('Tax Invoice')->assertSee('Bill to');
+        $en = $this->get(route('invoice.print', [$inv, 'lang' => 'en']))->assertOk()->assertSee('dir="ltr"', false)->assertSee('Tax Invoice')->assertSee('Bill to')->assertSee('Two hundred ten UAE dirhams');
         $this->assertStringNotContainsString('العميل', $en->getContent(), 'English print has no Arabic labels');
         $ar = $this->get(route('invoice.print', $inv))->assertOk()->assertSee('dir="rtl"', false)->assertSee('فاتورة ضريبية');
         $this->assertStringNotContainsString('Bill to', $ar->getContent(), 'Arabic print has no English labels');
@@ -243,6 +243,17 @@ class ScreensTest extends AccountingTestCase
         $res = $this->get($url)->assertOk();
         $this->assertStringStartsWith('inline', $res->headers->get('Content-Disposition'));
         $this->get(route('report.print', ['file' => basename($files[0])]))->assertForbidden(); // unsigned
+    }
+
+    public function test_amount_in_words(): void
+    {
+        $w = fn ($v, $lang, $cur = 'AED') => \App\Support\AmountInWords::make($v, $cur, $lang);
+        $this->assertSame('ألف ومئتان وستون درهم إماراتي', $w('1260.00', 'ar'));
+        $this->assertSame('One thousand two hundred sixty UAE dirhams', $w('1260.00', 'en'));
+        $this->assertSame('ثلاثة آلاف وخمسة وعشرون درهم إماراتي وخمسون فلس', $w('3025.50', 'ar'));
+        $this->assertSame('خمسة عشر ألف درهم إماراتي', $w(15000, 'ar'));
+        $this->assertSame('مليونان ومئة وواحد درهم إماراتي', $w(2000101, 'ar'));
+        $this->assertSame('Two thousand twenty-five US dollars and five cents', $w('2025.05', 'en', 'USD'));
     }
 
     public function test_documents_show_who_printed_them_with_their_role(): void
