@@ -245,6 +245,33 @@ class ScreensTest extends AccountingTestCase
         $this->get(route('report.print', ['file' => basename($files[0])]))->assertForbidden(); // unsigned
     }
 
+    public function test_year_end_screens(): void
+    {
+        $this->postedOpening();
+        $this->vouchers()->post($this->voucher(['type' => 'receipt', 'cash_account_id' => $this->acc('1114'), 'counter_account_id' => $this->acc('4117'), 'amount' => '1000']), $this->accountant);
+        $this->actingAs($this->chief);
+        \Filament\Facades\Filament::setTenant($this->company);
+        $year = $this->company->fiscalYears()->first();
+
+        \Livewire\Livewire::test(Resources\FiscalYearResource\Pages\ListFiscalYears::class)->callTableAction('closeYear', $year)->assertRedirect();
+        $closing = \App\Models\JournalEntry::where('type', 'closing')->firstOrFail();
+        $this->assertSame('draft', $closing->status);
+        $this->get(Resources\JournalEntryResource::getUrl('view', ['record' => $closing]))->assertOk()->assertSee(__('Post closing entry'));
+
+        \Livewire\Livewire::test(Resources\JournalEntryResource\Pages\ViewJournalEntry::class, ['record' => $closing->getRouteKey()])
+            ->callAction('postClosing')->assertRedirect();
+        $opening = \App\Models\JournalEntry::where('type', 'opening')->where('status', 'draft')->firstOrFail();
+        \Livewire\Livewire::test(Resources\JournalEntryResource\Pages\ViewJournalEntry::class, ['record' => $opening->getRouteKey()])
+            ->callAction('approveOpening')->assertRedirect();
+        $this->assertSame(2, $this->company->fiscalYears()->count());
+        $this->get(Resources\FiscalYearResource::getUrl('index'))->assertOk()->assertSee('2027');
+
+        \Livewire\Livewire::test(Resources\FiscalYearResource\Pages\CreateFiscalYear::class)
+            ->fillForm(['start_date' => '2028-01-01'])->assertFormSet(['end_date' => '2028-12-31'])
+            ->fillForm(['start_date' => '2028-01-01', 'end_date' => '2029-03-31'])->call('create')->assertHasNoFormErrors();
+        $this->assertSame(15, \App\Models\FiscalYear::whereDate('start_date', '2028-01-01')->first()->periods()->count());
+    }
+
     public function test_amount_in_words(): void
     {
         $w = fn ($v, $lang, $cur = 'AED') => \App\Support\AmountInWords::make($v, $cur, $lang);

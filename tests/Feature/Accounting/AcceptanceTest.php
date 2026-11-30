@@ -268,20 +268,67 @@ class AcceptanceTest extends AccountingTestCase
         $this->assertSame(4000, $b['14']['vat']);
     }
 
-    public function test_year_close_moves_result_to_retained_earnings(): void
+    public function test_year_close_is_reviewed_in_three_steps(): void
     {
         $this->postedOpening();
         $this->vouchers()->post($this->voucher(['type' => 'receipt', 'cash_account_id' => $this->acc('1114'), 'counter_account_id' => $this->acc('4117'), 'amount' => '1000']), $this->accountant);
         $year = $this->company->fiscalYears()->first();
-        $entry = app(PeriodService::class)->closeYear($year, $this->chief);
-        $this->assertSame('closing', $entry->type);
+        $svc = app(PeriodService::class);
         $r = app(ReportService::class);
-        $sums = $r->sums($this->company, null, '2026-12-31');
-        $re = $sums[$this->acc('3131')];
-        $this->assertSame(100000, $re['c'] - $re['d']);
+
+        // 1. "Close year" only prepares a draft: nothing posted, year still open
+        $closing = $svc->prepareClosing($year, $this->chief);
+        $this->assertSame(['closing', 'draft'], [$closing->type, $closing->status]);
+        $this->assertSame('open', $year->fresh()->status);
+        $this->assertSame(0, ($r->sums($this->company, null, '2026-12-31')[$this->acc('3131')] ?? ['c' => 0, 'd' => 0])['c']);
+        $this->assertSame(1, $this->company->fiscalYears()->count(), 'no new year yet');
+
+        // something posted after preparing: posting refuses and refreshes the draft
+        $this->vouchers()->post($this->voucher(['type' => 'receipt', 'cash_account_id' => $this->acc('1114'), 'counter_account_id' => $this->acc('4117'), 'amount' => '500', 'date' => '2026-12-20']), $this->accountant);
+        try {
+            $svc->postClosing($closing, $this->chief);
+            $this->fail('stale closing entry was posted');
+        } catch (AccountingException) {
+        }
+
+        // 2. the user posts the reviewed closing entry: year locked, opening entry prepared as a draft
+        $opening = $svc->postClosing($closing->fresh(), $this->chief);
+        $this->assertSame('closed', $year->fresh()->status);
+        $this->assertSame('posted', $closing->fresh()->status);
+        $re = $r->sums($this->company, null, '2026-12-31')[$this->acc('3131')];
+        $this->assertSame(150000, $re['c'] - $re['d']);
         $this->assertTrue($r->balanceSheet($this->company, '2026-12-31')['balanced']);
-        $this->assertSame(2, $this->company->fiscalYears()->count(), 'next year opened');
+        $this->assertSame(['opening', 'draft', '2027-01-01'], [$opening->type, $opening->status, $opening->date->toDateString()]);
+        $this->assertSame(1, $this->company->fiscalYears()->count(), 'new year waits for the opening approval');
+        $lines = $opening->lines;
+        $this->assertSame($lines->sum(fn ($l) => \App\Support\Money::toCents($l->debit)), $lines->sum(fn ($l) => \App\Support\Money::toCents($l->credit)));
+        $cash = $lines->firstWhere('account_id', $this->acc('1114'));
+        $this->assertSame(1150000, \App\Support\Money::toCents($cash->debit));
+
+        // 3. approving the opening entry creates the new year; balances are not counted twice
+        $next = $svc->approveOpening($opening, $this->chief);
+        $this->assertSame(['2027-01-01', '2027-12-31'], [$next->start_date->toDateString(), $next->end_date->toDateString()]);
+        $this->assertSame('approved', $opening->fresh()->status);
+        $this->assertStringStartsWith('OPN', $opening->fresh()->number);
+        $this->assertSame($next->id, $this->company->currentFiscalYear()->id);
+        $sums = $r->sums($this->company, null, '2027-01-31');
+        $this->assertSame(1150000, $sums[$this->acc('1114')]['d'] - $sums[$this->acc('1114')]['c'], 'cash not doubled');
         $this->assertSame(0, $r->incomeStatement($this->company, '2027-01-01', '2027-01-31')['net']);
+
+        // reports across years: January 2026 to March 2027
+        $this->vouchers()->post($this->voucher(['type' => 'receipt', 'cash_account_id' => $this->acc('1114'), 'counter_account_id' => $this->acc('4117'), 'amount' => '200', 'date' => '2027-02-10']), $this->accountant);
+        $this->assertSame(170000, $r->incomeStatement($this->company, '2026-01-01', '2027-03-31')['net'], 'both years, closing entry ignored');
+        $led = $r->ledger(\App\Models\Account::find($this->acc('1114')), '2026-01-01', '2027-03-31');
+        $this->assertSame(1170000, $led['closing']);
+    }
+
+    public function test_fiscal_year_end_can_be_changed(): void
+    {
+        $y = app(PeriodService::class)->createYear($this->company, '2027-01-01', null, '2028-03-31');
+        $this->assertSame(15, $y->periods()->count());
+        $this->assertSame('2028-03-31', $y->periods()->reorder('number', 'desc')->first()->end_date->toDateString());
+        $this->expectException(AccountingException::class);
+        app(PeriodService::class)->createYear($this->company, '2029-01-01', null, '2028-12-31');
     }
 
     public function test_audit_log_is_append_only(): void

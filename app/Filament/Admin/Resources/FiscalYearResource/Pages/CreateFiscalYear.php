@@ -18,7 +18,7 @@ class CreateFiscalYear extends CreateRecord
     protected function handleRecordCreation(array $data): Model
     {
         try {
-            return app(PeriodService::class)->createYear(Filament::getTenant(), $data['start_date'], $data['name'] ?: null);
+            return app(PeriodService::class)->createYear(Filament::getTenant(), $data['start_date'], $data['name'] ?: null, $data['end_date'] ?? null);
         } catch (AccountingException $e) {
             Notification::make()->danger()->title(__('Rejected'))->body($e->getMessage())->send();
             throw new Halt;

@@ -36,9 +36,11 @@ class FiscalYearResource extends Resource
     public static function form(Form $form): Form
     {
         return $form->schema([
-            Forms\Components\DatePicker::make('start_date')->label(__('Start date'))->required()->helperText(__('12 monthly periods are created from this date. It does not have to be 1 January.'))->disabledOn('edit')->live()->native(false)->displayFormat('Y-m-d'),
-            Forms\Components\Placeholder::make('end_preview')->label(__('End date (12 months)'))
-                ->content(fn (\Filament\Forms\Get $get) => $get('start_date') ? \Carbon\CarbonImmutable::parse($get('start_date'))->addMonthsNoOverflow(12)->subDay()->format('Y-m-d') : '—'),
+            Forms\Components\DatePicker::make('start_date')->label(__('Start date'))->required()->disabledOn('edit')->live()->native(false)->displayFormat('Y-m-d')
+                ->helperText(__('Any day, not only 1 January.'))
+                ->afterStateUpdated(fn ($state, \Filament\Forms\Set $set) => $set('end_date', $state ? \Carbon\CarbonImmutable::parse($state)->addMonthsNoOverflow(12)->subDay()->toDateString() : null)),
+            Forms\Components\DatePicker::make('end_date')->label(__('End date'))->required()->disabledOn('edit')->native(false)->displayFormat('Y-m-d')
+                ->afterOrEqual('start_date')->helperText(__('Filled in as 12 months after the start. You can change it.')),
             Forms\Components\TextInput::make('name')->label(__('Name')),
         ]);
     }
@@ -50,16 +52,32 @@ class FiscalYearResource extends Resource
                 Tables\Columns\TextColumn::make('name')->label(__('Name'))->weight('bold'),
                 Tables\Columns\TextColumn::make('start_date')->label(__('Start date'))->date('Y-m-d'),
                 Tables\Columns\TextColumn::make('end_date')->label(__('End date'))->date('Y-m-d'),
-                Tables\Columns\TextColumn::make('open_periods')->label(__('Open periods'))->state(fn (FiscalYear $r) => $r->periods()->where('status', 'open')->count().' / 12'),
+                Tables\Columns\TextColumn::make('open_periods')->label(__('Open periods'))->state(fn (FiscalYear $r) => $r->periods()->where('status', 'open')->count().' / '.$r->periods()->count()),
                 Tables\Columns\TextColumn::make('status')->label(__('Status'))->badge()->formatStateUsing(fn ($state) => $state === 'open' ? __('Open') : __('Closed'))->color(fn ($state) => $state === 'open' ? 'success' : 'gray'),
             ])
             ->actions([
                 Tables\Actions\EditAction::make()->label(__('Periods')),
-                Tables\Actions\Action::make('closeYear')->label(__('Close year'))->icon('heroicon-o-lock-closed')->color('danger')
+                Tables\Actions\Action::make('closeYear')->icon('heroicon-o-lock-closed')->color('danger')
+                    ->label(fn (FiscalYear $r) => $r->closing_entry_id ? __('Review closing entry') : __('Close year'))
                     ->visible(fn (FiscalYear $r) => ! $r->isClosed() && auth()->user()->can(Perm::YEAR_CLOSE))
-                    ->requiresConfirmation()->modalDescription(__('Creates the closing entry to retained earnings, locks all periods and opens the next year.'))
-                    ->action(fn (FiscalYear $r) => static::attempt(fn () => app(PeriodService::class)->closeYear($r, auth()->user()), __('Year closed'))),
+                    ->requiresConfirmation(fn (FiscalYear $r) => ! $r->closing_entry_id)
+                    ->modalDescription(__('The closing entry is prepared as a draft for you to review. Nothing is posted until you post it.'))
+                    ->action(function (FiscalYear $r, $livewire) {
+                        $entry = null;
+                        if (static::attempt(function () use ($r, &$entry) { $entry = app(PeriodService::class)->prepareClosing($r, auth()->user()); }, __('Closing entry prepared. Review it, then post it.'))) {
+                            $livewire->redirect(JournalEntryResource::getUrl('view', ['record' => $entry]), navigate: true);
+                        }
+                    }),
+                Tables\Actions\Action::make('opening')->label(__('Review opening entry'))->icon('heroicon-o-document-check')->color('primary')
+                    ->visible(fn (FiscalYear $r) => $r->isClosed() && static::openingDraft($r) && auth()->user()->can(Perm::YEAR_CLOSE))
+                    ->url(fn (FiscalYear $r) => JournalEntryResource::getUrl('view', ['record' => static::openingDraft($r)])),
             ]);
+    }
+
+    public static function openingDraft(FiscalYear $year): ?\App\Models\JournalEntry
+    {
+        return \App\Models\JournalEntry::where('company_id', $year->company_id)->where('type', 'opening')->where('status', 'draft')
+            ->where('source_type', $year->getMorphClass())->where('source_id', $year->id)->first();
     }
 
     public static function getRelations(): array
