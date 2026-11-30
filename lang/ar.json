@@ -941,5 +941,8 @@
     "Review closing entry": "مراجعة قيد الإقفال",
     "The closing entry is prepared as a draft for you to review. Nothing is posted until you post it.": "سيُعدّ قيد الإقفال كمسودة لتراجعه. لن يُرحّل شيء حتى ترحّله أنت.",
     "Closing entry prepared. Review it, then post it.": "تم إعداد قيد الإقفال. راجعه ثم رحّله.",
-    "Review opening entry": "مراجعة القيد الافتتاحي"
+    "Review opening entry": "مراجعة القيد الافتتاحي",
+    "Signature": "التوقيع",
+    "Company stamp": "ختم الشركة",
+    "A PNG with a transparent background looks best.": "يفضّل صورة PNG بخلفية شفافة."
 }

@@ -27,6 +27,7 @@ class EditCompanyProfile extends EditTenantProfile
                 Forms\Components\TextInput::make('email')->label(__('Email'))->email(),
                 Forms\Components\TextInput::make('address')->label(__('Address')),
                 Forms\Components\FileUpload::make('logo_path')->label(__('Logo'))->image()->disk('public')->directory('logos'),
+                \App\Support\DocImage::upload(Forms\Components\FileUpload::make('stamp_path')->label(__('Company stamp')), 'stamps'),
                 Forms\Components\TextInput::make('base_currency')->label(__('Base currency'))->default('AED')->length(3)->disabled(),
                 Forms\Components\Textarea::make('invoice_footer')->label(__('Invoice footer'))->rows(3)->columnSpanFull()
                     ->helperText(__('Printed at the bottom of every invoice, e.g. bank account / IBAN and payment terms.')),

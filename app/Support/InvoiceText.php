@@ -40,6 +40,30 @@ class InvoiceText
         return static::labels($lang)['printed_by'].': '.$name.($role && $role !== $name ? ' ('.$role.')' : '').' · '.now()->format('Y-m-d H:i');
     }
 
+    /**
+     * Who issued the document (its creator) with their signature and the company stamp, for the
+     * signature box. Images only on issued documents, never on drafts or cancelled ones.
+     *
+     * @return array{name: string, role: string, signature: ?string, stamp: ?string}|null
+     */
+    public static function signer(Invoice $inv, string $lang): ?array
+    {
+        $user = $inv->creator;
+        if (! $user) {
+            return null;
+        }
+        $lang = static::lang($lang);
+        $issued = ! in_array($inv->status, ['draft', 'cancelled'], true);
+        $name = method_exists($user, 'displayName') ? $user->displayName($lang) : $user->name;
+        $role = static::roleLabel($user, $lang);
+
+        return [
+            'name' => $name, 'role' => $role !== $name ? $role : '',
+            'signature' => $issued ? \App\Support\DocImage::dataUri($user->signature_path) : null,
+            'stamp' => $issued ? \App\Support\DocImage::dataUri($inv->company->stamp_path) : null,
+        ];
+    }
+
     /** The user's main role (system admin only when it is the sole role), translated. */
     public static function roleLabel(object $user, string $lang): string
     {

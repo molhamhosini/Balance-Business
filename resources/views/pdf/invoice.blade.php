@@ -29,7 +29,7 @@ h1{margin:0 0 3px;font-size:15pt}
 .tot td.v{text-align:{{ $end }};font-weight:bold}
 .tot tr.g td{background:#0f766e;color:#fff;font-weight:bold;font-size:11pt}
 .tot td.words{text-align:{{ $start }};font-weight:bold;color:#0f5f58;background:#f3f7f7;font-size:9pt}
-.sign td{border:0;border-top:0.5px solid #9aa7b4;text-align:center;color:#5b6b7b;padding-top:4px}
+.sign td{border:0;border-top:0.5px solid #9aa7b4;text-align:center;color:#5b6b7b;padding-top:4px;vertical-align:top}
 .foot{margin-top:14px;font-size:8pt;color:#5b6b7b;border-top:1.5px solid #0f766e;padding-top:4px}
 </style></head>
 <body>
@@ -98,9 +98,20 @@ h1{margin:0 0 3px;font-size:15pt}
     </table>
   </td>
 </tr></table>
-<table class="sign" style="margin-top:50px"><tr>
-  <td style="width:44%">{{ $inv->isSale() ? $t['received_by'] : $t['supplier'] }}</td><td style="width:12%;border:0"></td><td style="width:44%">{{ $inv->isSale() ? $t['issued_by'] : $t['approved_by'] }}</td>
-</tr></table>
+@php($sg = \App\Support\InvoiceText::signer($inv, $lang))
+<table class="sign" style="margin-top:22px">
+<tr>
+  <td style="width:44%;border:0;height:24mm"></td><td style="width:12%;border:0"></td>
+  <td style="width:44%;border:0;height:24mm;vertical-align:bottom;text-align:center">
+    @if($sg && $sg['stamp'])<img src="{{ $sg['stamp'] }}" style="height:24mm;width:auto">@endif
+    @if($sg && $sg['signature'])<img src="{{ $sg['signature'] }}" style="height:16mm;width:auto">@endif
+  </td>
+</tr>
+<tr>
+  <td style="width:44%">{{ $inv->isSale() ? $t['received_by'] : $t['supplier'] }}</td><td style="width:12%;border:0"></td>
+  <td style="width:44%">{{ $inv->isSale() ? $t['issued_by'] : $t['approved_by'] }}@if($sg)<br><span style="color:#111;font-weight:bold">{{ $sg['name'] }}</span>@if($sg['role']) <span>({{ $sg['role'] }})</span>@endif @endif</td>
+</tr>
+</table>
 <table class="foot" style="width:100%"><tr>
   <td style="border:0;padding:4px 0 0;text-align:{{ $start }}">{{ \App\Support\InvoiceText::name($c, $lang) }}@if($c->trn) · {{ $t['trn'] }} {{ $c->trn }}@endif</td>
   <td style="border:0;padding:4px 0 0;text-align:{{ $end }}">{{ \App\Support\ReportPdf::ltrDates(\App\Support\InvoiceText::printedBy($lang)) }}</td>

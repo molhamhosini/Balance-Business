@@ -17,7 +17,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants
 {
     use HasFactory, HasRoles, Notifiable;
 
-    protected $fillable = ['name', 'name_en', 'email', 'password', 'locale', 'is_active'];
+    protected $fillable = ['name', 'name_en', 'signature_path', 'email', 'password', 'locale', 'is_active'];
 
     protected $hidden = ['password', 'remember_token'];
 
