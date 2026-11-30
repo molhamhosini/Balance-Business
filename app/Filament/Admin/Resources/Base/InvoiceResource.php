@@ -86,7 +86,7 @@ abstract class InvoiceResource extends Resource
                 Forms\Components\Select::make('cash_account_id')->label(__('Cash / bank'))->options(fn () => Options::cashAndBank())->searchable()
                     ->visible(fn (Get $get) => $get('payment') === 'cash')->required(fn (Get $get) => $get('payment') === 'cash'),
                 Forms\Components\Select::make('party_id')->label($sale ? __('Customer') : __('Supplier'))->required()->searchable()->columnSpan(2)
-                    ->options(fn () => Party::where('company_id', Options::companyId())->where('type', $sale ? 'customer' : 'supplier')->where('is_active', true)->orderBy('code')->get()->mapWithKeys(fn ($p) => [$p->id => $p->label])->all())
+                    ->options(fn () => Party::where('company_id', Options::companyId())->where('type', $sale ? 'customer' : 'supplier')->where('is_active', true)->where('has_branches', false)->orderBy('code')->get()->mapWithKeys(fn ($p) => [$p->id => $p->label])->all())
                     ->default(fn () => request('party'))->live()
                     ->afterStateUpdated(function ($state, Get $get, Forms\Set $set) {
                         $tax = $state ? Party::whereKey($state)->value('tax_code_id') : null;

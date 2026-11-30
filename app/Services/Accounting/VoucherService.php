@@ -146,6 +146,9 @@ class VoucherService
             if (! $party || $party->company_id !== $v->company_id) {
                 throw new AccountingException(__('Party does not belong to this company.'));
             }
+            if ($party->has_branches) {
+                throw new AccountingException(__(':p is a main account with branches. Choose one of its branches.', ['p' => $party->name]));
+            }
             $v->counter_account_id = $party->account_id; // the party is a sub-ledger of its control account
         }
         $code = $v->taxCode;

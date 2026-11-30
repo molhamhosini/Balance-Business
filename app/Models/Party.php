@@ -22,12 +22,30 @@ class Party extends Model
     public const LICENSE_WARN_DAYS = 30;
 
     protected $casts = ['credit_limit' => 'decimal:2', 'is_related_party' => 'boolean', 'is_active' => 'boolean',
-        'is_company' => 'boolean', 'license_issue_date' => 'date', 'license_expiry_date' => 'date'];
+        'is_company' => 'boolean', 'has_branches' => 'boolean', 'license_issue_date' => 'date', 'license_expiry_date' => 'date'];
 
     public function company(): BelongsTo { return $this->belongsTo(Company::class); }
     public function account(): BelongsTo { return $this->belongsTo(Account::class); }
     public function taxCode(): BelongsTo { return $this->belongsTo(TaxCode::class); }
     public function invoices(): HasMany { return $this->hasMany(Invoice::class); }
+    public function parent(): BelongsTo { return $this->belongsTo(self::class, 'parent_id'); }
+    public function branches(): HasMany { return $this->hasMany(self::class, 'parent_id')->orderBy('code'); }
+
+    /** This party plus its branches (a main account with branches holds the whole group). */
+    public function familyIds(): array
+    {
+        return $this->has_branches ? [$this->id, ...$this->branches()->pluck('id')->all()] : [$this->id];
+    }
+
+    /** Next branch code under a main account: 1131-0002-01, 1131-0002-02 … */
+    public static function nextBranchCode(self $parent): string
+    {
+        $prefix = $parent->code.'-';
+        $last = static::where('parent_id', $parent->id)->lockForUpdate()->pluck('code')
+            ->map(fn ($c) => str_starts_with($c, $prefix) ? (int) substr($c, strlen($prefix)) : 0)->max() ?? 0;
+
+        return $prefix.str_pad((string) ($last + 1), 2, '0', STR_PAD_LEFT);
+    }
 
     /** null (not a company / no expiry date), valid, expiring (within LICENSE_WARN_DAYS) or expired. */
     public function licenseStatus(): ?string
@@ -76,11 +94,11 @@ class Party extends Model
         return $this->code.' — '.$this->name;
     }
 
-    /** Sub-ledger balance in fils, debit positive (customers owe us > 0; we owe suppliers < 0). */
+    /** Sub-ledger balance in fils, debit positive (customers owe us > 0; we owe suppliers < 0). Includes branches. */
     public function balance(?string $asOf = null): int
     {
         $r = DB::table('journal_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
-            ->where('l.party_id', $this->id)->whereIn('e.status', ['posted', 'reversed'])
+            ->whereIn('l.party_id', $this->familyIds())->whereIn('e.status', ['posted', 'reversed'])
             ->when($asOf, fn ($q) => $q->where('e.date', '<=', $asOf))
             ->selectRaw('COALESCE(SUM(l.debit),0) d, COALESCE(SUM(l.credit),0) c')->first();
 
@@ -92,7 +110,7 @@ class Party extends Model
     {
         $prefix = $controlCode.'-';
         $last = static::where('company_id', $companyId)->where('type', $type)->where('code', 'like', $prefix.'%')
-            ->lockForUpdate()->pluck('code')->map(fn ($c) => (int) substr($c, strlen($prefix)))->max() ?? 0;
+            ->whereNull('parent_id')->lockForUpdate()->pluck('code')->map(fn ($c) => (int) substr($c, strlen($prefix)))->max() ?? 0;
 
         return $prefix.str_pad((string) ($last + 1), 4, '0', STR_PAD_LEFT);
     }

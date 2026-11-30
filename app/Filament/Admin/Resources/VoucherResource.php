@@ -67,7 +67,7 @@ class VoucherResource extends Resource
                 Forms\Components\Select::make('cash_account_id')->label(fn (Get $get) => $get('type') === 'payment' ? __('Paid from (cash / bank)') : __('Received into (cash / bank)'))
                     ->options(fn () => Options::cashAndBank())->searchable()->required(),
                 Forms\Components\Select::make('party_id')->label(__('Customer / supplier'))->searchable()->live()
-                    ->options(fn () => \App\Models\Party::where('company_id', Options::companyId())->where('is_active', true)->orderBy('type')->orderBy('code')->get()->mapWithKeys(fn ($p) => [$p->id => __(\App\Models\Party::TYPES[$p->type]).' · '.$p->label])->all())
+                    ->options(fn () => \App\Models\Party::where('company_id', Options::companyId())->where('is_active', true)->where('has_branches', false)->orderBy('type')->orderBy('code')->get()->mapWithKeys(fn ($p) => [$p->id => __(\App\Models\Party::TYPES[$p->type]).' · '.$p->label])->all())
                     ->afterStateUpdated(function ($state, Forms\Set $set) {
                         $p = $state ? \App\Models\Party::find($state) : null;
                         if ($p) {

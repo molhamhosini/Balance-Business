@@ -159,6 +159,9 @@ class InvoiceService
         if ($party->type !== $inv->partyType()) {
             throw new AccountingException($inv->isSale() ? __('Sales documents need a customer.') : __('Purchase documents need a supplier.'));
         }
+        if ($party->has_branches) {
+            throw new AccountingException(__(':p is a main account with branches. Choose one of its branches.', ['p' => $party->name]));
+        }
         if ($inv->payment === 'cash') {
             $cash = $inv->cashAccount;
             if (! $cash || ! ($cash->is_cash || $cash->is_bank)) {

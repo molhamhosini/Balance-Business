@@ -56,7 +56,7 @@ class ItemSalesByCustomer extends TableReport
                 ->when($this->from, fn ($q, $d) => $q->whereDate('date', '>=', $d))
                 ->when($this->to, fn ($q, $d) => $q->whereDate('date', '<=', $d))
                 ->when($this->branch, fn ($q, $b) => $q->where('branch_id', $b))
-                ->when($this->customer, fn ($q, $c) => $q->where('party_id', $c)))
+                ->when($this->customer, fn ($q, $p) => $q->whereIn('party_id', Party::find($p)?->familyIds() ?? [$p])))
             ->when($this->item, fn ($q, $i) => $q->where('item_id', $i))
             ->get()->sortBy(fn ($l) => [$l->invoice->date->toDateString(), $l->invoice->number, $l->sort])->values();
     }
