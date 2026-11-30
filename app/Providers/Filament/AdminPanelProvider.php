@@ -33,6 +33,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->profile(\App\Filament\Admin\Pages\Auth\EditProfile::class)
             ->brandName(fn () => __('Business Balance'))
             ->colors([
                 'primary' => Color::hex('#0f766e'),

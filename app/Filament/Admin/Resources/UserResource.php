@@ -51,6 +51,7 @@ class UserResource extends Resource
                 ->getOptionLabelFromRecordUsing(fn (Role $record) => __(Perm::ROLES[$record->name]['label'] ?? $record->name)),
             Forms\Components\Select::make('companies')->label(__('Companies'))->multiple()->relationship('companies', 'name_ar')->preload()
                 ->default(fn () => [Filament::getTenant()->id]),
+            \App\Support\DocImage::upload(Forms\Components\FileUpload::make('signature_path')->label(__('Signature')), 'signatures'),
             Forms\Components\Select::make('branches')->label(__('Restrict to branches'))->multiple()->relationship('branches', 'name_ar')->preload()
                 ->helperText(__('Leave empty to allow all branches.')),
             Forms\Components\Toggle::make('is_active')->label(__('Active'))->default(true)->inline(false),

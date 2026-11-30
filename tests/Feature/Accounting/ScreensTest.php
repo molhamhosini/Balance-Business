@@ -272,6 +272,33 @@ class ScreensTest extends AccountingTestCase
         $this->assertSame(15, \App\Models\FiscalYear::whereDate('start_date', '2028-01-01')->first()->periods()->count());
     }
 
+    public function test_invoice_carries_the_issuers_signature_and_company_stamp(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+        \Illuminate\Support\Facades\Storage::disk('local')->put('signatures/a.png', $png);
+        \Illuminate\Support\Facades\Storage::disk('local')->put('stamps/c.png', $png);
+        $this->accountant->update(['name' => 'سارة', 'name_en' => 'Sara', 'signature_path' => 'signatures/a.png']);
+        $this->company->update(['stamp_path' => 'stamps/c.png']);
+        $customer = app(\App\Services\Accounting\PartyService::class)->create($this->company, ['type' => 'customer', 'name_ar' => 'عميل', 'payment_terms_days' => 30], $this->accountant);
+        $svc = app(\App\Services\Accounting\InvoiceService::class);
+        $inv = new \App\Models\Invoice(['company_id' => $this->company->id, 'branch_id' => $this->company->branches()->orderBy('id')->first()->id, 'kind' => 'sale', 'payment' => 'credit', 'party_id' => $customer->id, 'date' => '2026-11-05']);
+        $inv = $svc->saveDraft($inv, [['account_id' => $this->acc('4111'), 'description' => 'x', 'quantity' => '1', 'unit_price' => '100', 'tax_code_id' => $this->tax('SR')]], $this->accountant);
+
+        $draft = \App\Support\InvoiceText::signer($inv, 'ar');
+        $this->assertNull($draft['signature'], 'no signature on a draft');
+        $inv = $svc->post($inv, $this->accountant);
+        $s = \App\Support\InvoiceText::signer($inv->fresh(), 'en');
+        $this->assertSame('Sara', $s['name']);
+        $this->assertStringStartsWith('data:image/png;base64,', $s['signature']);
+        $this->assertStringStartsWith('data:image/png;base64,', $s['stamp']);
+        $this->assertStringStartsWith('%PDF', \App\Services\Documents\InvoiceExport::invoicePdf($inv->fresh(), 'ar'));
+        $this->actingAs($this->chief);
+        $this->get(route('invoice.print', [$inv, 'lang' => 'ar']))->assertOk()->assertSee('data:image/png;base64,', false)->assertSee('سارة');
+        \Filament\Facades\Filament::setTenant($this->company);
+        $this->get(\Filament\Facades\Filament::getProfileUrl())->assertOk()->assertSee(__('Signature'));
+    }
+
     public function test_amount_in_words(): void
     {
         $w = fn ($v, $lang, $cur = 'AED') => \App\Support\AmountInWords::make($v, $cur, $lang);

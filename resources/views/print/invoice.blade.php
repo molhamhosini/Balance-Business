@@ -56,8 +56,11 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
 .totals tr:last-child .el,.doc .t .el{color:#e6f2f1}
 .rc{margin-top:8px;font-weight:bold}
 .spacer{flex:1}
-.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:36px}
-.sign div{border-top:1px solid #9aa7b4;padding-top:6px;text-align:center;color:var(--muted)}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:18px}
+.sign div{text-align:center;color:var(--muted)}
+.sign .sig-space{display:flex;align-items:flex-end;justify-content:center;gap:8px;height:92px;border-bottom:1px solid #9aa7b4;margin-bottom:6px}
+.sign .sig-space .cstamp{max-height:90px;max-width:45%}.sign .sig-space .sig{max-height:62px;max-width:50%}
+.sign .signer{color:var(--ink,#111)}
 .foot{margin-top:18px;padding-top:8px;border-top:2px solid var(--brand);display:flex;justify-content:space-between;color:var(--muted);font-size:10.5px}
 @page{size:A4;margin:0}
 @media print{
@@ -147,7 +150,11 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
   </div>
 
   <div class="spacer"></div>
-  <div class="sign"><div>{{ $inv->isSale() ? $t['received_by'] : $t['supplier'] }}</div><div>{{ $inv->isSale() ? $t['issued_by'] : $t['approved_by'] }}</div></div>
+  @php($sg = \App\Support\InvoiceText::signer($inv, $lang))
+  <div class="sign">
+    <div><span class="sig-space"></span>{{ $inv->isSale() ? $t['received_by'] : $t['supplier'] }}</div>
+    <div><span class="sig-space">@if($sg && $sg['stamp'])<img class="cstamp" src="{{ $sg['stamp'] }}" alt="">@endif @if($sg && $sg['signature'])<img class="sig" src="{{ $sg['signature'] }}" alt="">@endif</span>{{ $inv->isSale() ? $t['issued_by'] : $t['approved_by'] }}@if($sg)<br><b class="signer">{{ $sg['name'] }}</b>@if($sg['role']) ({{ $sg['role'] }})@endif @endif</div>
+  </div>
   <div class="foot"><span>{{ \App\Support\InvoiceText::name($c, $lang) }}@if($c->trn) · {{ $t['trn'] }} <span class="n">{{ $c->trn }}</span>@endif</span><span>{{ \App\Support\InvoiceText::printedBy($lang) }}</span></div>
 </div>
 </body></html>
