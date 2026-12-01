@@ -30,7 +30,7 @@ html,body{margin:0;background:#e9edf1;color:var(--ink);font-family:{!! $lang ===
 .doc table{width:100%;border-collapse:collapse}
 .doc td{padding:5px 10px;border-top:1px solid var(--line)}
 .doc td:first-child{color:var(--muted);width:48%}
-.doc td:last-child{text-align:end;font-weight:bold}
+.doc td:last-child{text-align:center;font-weight:bold}
 .stamp{margin:10px 0 0;padding:6px;border:2px solid #e11d48;color:#e11d48;font-weight:bold;text-align:center;border-radius:6px}
 .parties{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 14px}
 .box{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
