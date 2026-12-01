@@ -214,8 +214,7 @@ abstract class ReportPage extends Page implements HasForms
     /** Local path of the company logo for mPDF (it reads files directly), or null. */
     protected function logoFile(): ?string
     {
-        $p = $this->company()->logo_path;
-        $file = $p ? \Illuminate\Support\Facades\Storage::disk('public')->path($p) : null;
+        $file = \App\Support\LogoTrim::file($this->company()->logo_path);
 
         return $file && is_file($file) ? $file : null;
     }

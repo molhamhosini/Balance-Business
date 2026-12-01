@@ -19,11 +19,11 @@ html,body{margin:0;background:#e9edf1;color:var(--ink);font-family:{!! $lang ===
 .n{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
 .co{display:flex;gap:12px;align-items:flex-start;flex:1;min-width:0}
-.co img{max-height:110px;max-width:210px;object-fit:contain}
+.co img{max-height:120px;max-width:240px;object-fit:contain}
 .co h1{margin:0 0 2px;font-size:19px;white-space:nowrap}
 .co .en{font-weight:bold;color:var(--muted);margin-bottom:2px}
 .co div{color:var(--muted)}
-.doc{min-width:72mm;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.doc{min-width:60mm;flex-shrink:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .doc .t{background:var(--brand);color:#fff;text-align:center;padding:8px 10px}
 .doc .t b{display:block;font-size:19px}
 .doc .t span{font-size:11.5px;opacity:.9;letter-spacing:.5px}
@@ -77,9 +77,10 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
 <div class="page">
   <div class="head">
     <div class="co">
-      @if($c->logo_path)<img src="{{ asset('storage/'.$c->logo_path) }}" alt="">@endif
+      @if($c->logo_path)<img src="{{ \App\Support\LogoTrim::url($c->logo_path) }}" alt="">@endif
       <div>
-        <h1>{{ \App\Support\InvoiceText::name($c, $lang) }}</h1>
+        @php($coName = \App\Support\InvoiceText::name($c, $lang))
+        <h1 @if(mb_strlen($coName) > 28) style="font-size:16.5px" @endif>{{ $coName }}</h1>
         @if($c->address)<div>{{ $c->address }}</div>@endif
         @if($c->phone)<div>{{ $t['tel'] }}: <span class="n">{{ $c->phone }}</span></div>@endif
         @if($c->email)<div><span class="n">{{ $c->email }}</span></div>@endif
