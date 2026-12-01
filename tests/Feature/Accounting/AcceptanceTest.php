@@ -365,6 +365,39 @@ class AcceptanceTest extends AccountingTestCase
         app(PeriodService::class)->createYear($this->company, '2029-01-01', null, '2028-12-31');
     }
 
+    public function test_new_year_dates_are_chosen_on_approval_and_can_be_changed_later(): void
+    {
+        $this->postedOpening();
+        $this->vouchers()->post($this->voucher(['type' => 'receipt', 'cash_account_id' => $this->acc('1114'), 'counter_account_id' => $this->acc('4117'), 'amount' => '1000']), $this->accountant);
+        $svc = app(PeriodService::class);
+        $year = $this->company->fiscalYears()->first();
+        $opening = $svc->postClosing($svc->prepareClosing($year, $this->chief), $this->chief);
+        try {
+            $svc->approveOpening($opening, $this->chief, '2026-12-01', '2027-11-30');
+            $this->fail('new year overlapping the closed one');
+        } catch (AccountingException) {
+        }
+        $next = $svc->approveOpening($opening->fresh(), $this->chief, '2027-01-01', '2028-03-31');
+        $this->assertSame(['2027-01-01', '2028-03-31', 15], [$next->start_date->toDateString(), $next->end_date->toDateString(), $next->periods()->count()]);
+
+        // later: the end moves back, the periods follow and entries keep a period of their date
+        $this->vouchers()->post($this->voucher(['type' => 'receipt', 'cash_account_id' => $this->acc('1114'), 'counter_account_id' => $this->acc('4117'), 'amount' => '200', 'date' => '2027-02-10']), $this->accountant);
+        $next = $svc->updateYearDates($next, '2027-01-01', '2027-12-31', null, $this->chief);
+        $this->assertSame(12, $next->periods()->count());
+        $this->assertSame('2027', $next->name);
+        $e = JournalEntry::whereDate('date', '2027-02-10')->first();
+        $this->assertSame('2027-02-01', $e->period->start_date->toDateString());
+
+        // a posted entry may not fall outside; a closed year cannot change
+        try {
+            $svc->updateYearDates($next, '2027-03-01', '2028-02-29', null, $this->chief);
+            $this->fail('entry left outside the year');
+        } catch (AccountingException) {
+        }
+        $this->expectException(AccountingException::class);
+        $svc->updateYearDates($year->fresh(), '2026-01-01', '2026-11-30', null, $this->chief);
+    }
+
     public function test_audit_log_is_append_only(): void
     {
         $this->postedOpening();

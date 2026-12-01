@@ -36,10 +36,10 @@ class FiscalYearResource extends Resource
     public static function form(Form $form): Form
     {
         return $form->schema([
-            Forms\Components\DatePicker::make('start_date')->label(__('Start date'))->required()->disabledOn('edit')->live()->native(false)->displayFormat('Y-m-d')
+            Forms\Components\DatePicker::make('start_date')->label(__('Start date'))->required()->disabled(fn (?FiscalYear $record) => $record?->isClosed())->live()->native(false)->displayFormat('Y-m-d')
                 ->helperText(__('Any day, not only 1 January.'))
                 ->afterStateUpdated(fn ($state, \Filament\Forms\Set $set) => $set('end_date', $state ? \Carbon\CarbonImmutable::parse($state)->addMonthsNoOverflow(12)->subDay()->toDateString() : null)),
-            Forms\Components\DatePicker::make('end_date')->label(__('End date'))->required()->disabledOn('edit')->native(false)->displayFormat('Y-m-d')
+            Forms\Components\DatePicker::make('end_date')->label(__('End date'))->required()->disabled(fn (?FiscalYear $record) => $record?->isClosed())->native(false)->displayFormat('Y-m-d')
                 ->afterOrEqual('start_date')->helperText(__('Filled in as 12 months after the start. You can change it.')),
             Forms\Components\TextInput::make('name')->label(__('Name')),
         ]);

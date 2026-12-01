@@ -954,5 +954,11 @@
     "This invoice has no journal entry.": "لا يوجد قيد لهذه الفاتورة.",
     "Payments already allocated (:a) exceed the new total.": "الدفعات المخصصة (:a) أكبر من الإجمالي الجديد.",
     "This invoice is posted: saving updates its journal entry and stock automatically, with the same number.": "هذه الفاتورة مرحّلة: عند الحفظ يتعدل قيدها والمخزون تلقائياً بنفس الرقم.",
-    "This entry is posted: your changes apply to it directly and are recorded in the audit log.": "هذا القيد مرحّل: تُطبق التعديلات عليه مباشرة وتُسجل في سجل التدقيق."
+    "This entry is posted: your changes apply to it directly and are recorded in the audit log.": "هذا القيد مرحّل: تُطبق التعديلات عليه مباشرة وتُسجل في سجل التدقيق.",
+    "A closing entry is waiting for this year. Discard it before changing the dates.": "يوجد قيد إقفال بانتظار هذه السنة. احذفه قبل تغيير التواريخ.",
+    ":n posted entries would fall outside the new dates. Keep them inside the year.": "يوجد :n قيد مرحّل سيصبح خارج التواريخ الجديدة. اجعل التواريخ تشملها.",
+    "The new year must start after :d.": "يجب أن تبدأ السنة الجديدة بعد :d.",
+    "Start of the new year": "بداية السنة الجديدة",
+    "End of the new year": "نهاية السنة الجديدة",
+    "You can change these dates later from Fiscal years.": "يمكنك تعديل هذه التواريخ لاحقاً من شاشة السنوات المالية."
 }
