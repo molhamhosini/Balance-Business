@@ -59,6 +59,22 @@ abstract class InvoiceResource extends Resource
 
     public static function canDelete(Model $record): bool { return static::allowed(static::$createPermission ?? null) && $record->status === 'draft'; }
 
+    /** Due date = invoice date + the party's payment terms (offers: validity days); still editable afterwards. */
+    public static function fillDueDate(Get $get, Forms\Set $set): void
+    {
+        $date = $get('date');
+        if (! $date) {
+            return;
+        }
+        $days = in_array($get('kind'), Invoice::OFFER_KINDS, true)
+            ? \App\Services\Accounting\InvoiceService::QUOTATION_VALID_DAYS
+            : ($get('party_id') ? Party::whereKey($get('party_id'))->value('payment_terms_days') : null);
+        if ($days === null) {
+            return;
+        }
+        $set('due_date', \Carbon\Carbon::parse($date)->addDays((int) $days)->toDateString());
+    }
+
     public static function statusLabels(): array
     {
         return ['draft' => __('Draft'), 'cancelled' => __('Cancelled'), 'paid' => __('Paid'), 'partial' => __('Partially paid'), 'not_paid' => __('Not paid'), 'sent' => __('Sent'), 'converted' => __('Converted to invoice')];
@@ -87,6 +103,7 @@ abstract class InvoiceResource extends Resource
                         ->mapWithKeys(fn ($k) => [$k => static::kindLabel($k)])->all())
                     ->colors([static::side() => 'primary', static::side().'_return' => 'warning', 'quotation' => 'info', 'purchase_order' => 'info'])
                     ->default(fn () => in_array(request('kind'), static::kinds(), true) ? request('kind') : static::side())->live()
+                    ->afterStateUpdated(fn (Get $get, Forms\Set $set) => static::fillDueDate($get, $set))
                     ->disabled(fn (?Invoice $record) => (bool) $record?->original_invoice_id || $record?->isQuotation() || (bool) $record?->quotation_id)->dehydrated(),
                 Forms\Components\ToggleButtons::make('payment')->label(__('Payment'))->inline()->required()
                     ->options(['credit' => __('On credit'), 'cash' => __('Cash')])->default('credit')->live(),
@@ -96,6 +113,7 @@ abstract class InvoiceResource extends Resource
                     ->options(fn () => Party::where('company_id', Options::companyId())->where('type', $sale ? 'customer' : 'supplier')->where('is_active', true)->where('has_branches', false)->orderBy('code')->get()->mapWithKeys(fn ($p) => [$p->id => $p->label])->all())
                     ->default(fn () => request('party'))->live()
                     ->afterStateUpdated(function ($state, Get $get, Forms\Set $set) {
+                        static::fillDueDate($get, $set);
                         $tax = $state ? Party::whereKey($state)->value('tax_code_id') : null;
                         if ($tax) {
                             foreach (array_keys($get('lines') ?? []) as $k) {
@@ -127,7 +145,8 @@ abstract class InvoiceResource extends Resource
                 Forms\Components\TextInput::make('supplier_invoice_number')->label(__('Supplier invoice no.'))->visible(fn (Get $get) => ! $sale && $get('kind') !== 'purchase_order')->maxLength(60)
                     ->placeholder(fn (Get $get) => $get('kind') === 'purchase' ? app(\App\Services\Accounting\SequenceService::class)->peekSupplierInvoice(Options::companyId(), (int) date('Y', strtotime($get('date') ?: 'now'))) : null)
                     ->helperText(fn (Get $get) => $get('kind') === 'purchase' ? __('Leave empty to number automatically.') : null),
-                Forms\Components\DatePicker::make('date')->label(fn (Get $get) => match ($get('kind')) { 'quotation' => __('Quotation date'), 'purchase_order' => __('Order date'), default => __('Invoice date') })->default(now())->required()->native(false)->displayFormat('Y-m-d'),
+                Forms\Components\DatePicker::make('date')->label(fn (Get $get) => match ($get('kind')) { 'quotation' => __('Quotation date'), 'purchase_order' => __('Order date'), default => __('Invoice date') })->default(now())->required()->native(false)->displayFormat('Y-m-d')
+                    ->live()->afterStateUpdated(fn (Get $get, Forms\Set $set) => static::fillDueDate($get, $set)),
                 Forms\Components\DatePicker::make('due_date')->label(fn (Get $get) => match ($get('kind')) { 'quotation' => __('Valid until'), 'purchase_order' => __('Expected delivery'), default => __('Due date') })->native(false)->displayFormat('Y-m-d')
                     ->placeholder(fn (Get $get) => in_array($get('kind'), Invoice::OFFER_KINDS, true) ? __(':d days', ['d' => \App\Services\Accounting\InvoiceService::QUOTATION_VALID_DAYS]) : __('From payment terms'))
                     ->visible(fn (Get $get) => $get('payment') === 'credit' || in_array($get('kind'), Invoice::OFFER_KINDS, true)),
