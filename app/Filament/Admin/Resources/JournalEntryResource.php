@@ -224,10 +224,19 @@ class JournalEntryResource extends Resource
     {
         return \Filament\Actions\Action::make('approveOpening')->label(__('Approve opening entry'))->icon('heroicon-o-check-badge')->color('primary')
             ->visible(fn (JournalEntry $record) => $record->isYearEndDraft('opening') && auth()->user()->can(Perm::YEAR_CLOSE))
-            ->requiresConfirmation()->modalHeading(__('Approve opening entry'))
+            ->modalHeading(__('Approve opening entry'))
             ->modalDescription(__('The new fiscal year is created and becomes the open year. Balances carry forward automatically, so they are not posted twice.'))
-            ->action(function (JournalEntry $record, $livewire) {
-                if (static::attempt(fn () => app(\App\Services\Accounting\PeriodService::class)->approveOpening($record, auth()->user()), __('Opening entry approved. The new fiscal year is open.'))) {
+            ->fillForm(fn (JournalEntry $record) => ['start_date' => $record->date->toDateString(), 'end_date' => $record->date->copy()->addMonthsNoOverflow(12)->subDay()->toDateString()])
+            ->form([
+                \Filament\Forms\Components\Grid::make(2)->schema([
+                    \Filament\Forms\Components\DatePicker::make('start_date')->label(__('Start of the new year'))->required()->native(false)->displayFormat('Y-m-d')->live()
+                        ->afterStateUpdated(fn ($state, \Filament\Forms\Set $set) => $set('end_date', $state ? \Carbon\CarbonImmutable::parse($state)->addMonthsNoOverflow(12)->subDay()->toDateString() : null)),
+                    \Filament\Forms\Components\DatePicker::make('end_date')->label(__('End of the new year'))->required()->native(false)->displayFormat('Y-m-d')->afterOrEqual('start_date'),
+                ]),
+                \Filament\Forms\Components\Placeholder::make('hint')->hiddenLabel()->content(__('You can change these dates later from Fiscal years.')),
+            ])
+            ->action(function (JournalEntry $record, array $data, $livewire) {
+                if (static::attempt(fn () => app(\App\Services\Accounting\PeriodService::class)->approveOpening($record, auth()->user(), $data['start_date'], $data['end_date']), __('Opening entry approved. The new fiscal year is open.'))) {
                     $livewire->redirect(FiscalYearResource::getUrl('index'), navigate: true);
                 }
             });

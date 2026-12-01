@@ -24,6 +24,68 @@ class PeriodService
      */
     public function createYear(Company $company, string $startDate, ?string $name = null, ?string $endDate = null): FiscalYear
     {
+        [$start, $end] = $this->checkRange($company->id, $startDate, $endDate);
+
+        return DB::transaction(function () use ($company, $start, $end, $name) {
+            $year = FiscalYear::create([
+                'company_id' => $company->id,
+                'name' => $name ?: self::defaultName($start, $end),
+                'start_date' => $start, 'end_date' => $end,
+            ]);
+            foreach (self::monthRanges($start, $end) as $i => [$ps, $pe]) {
+                FiscalPeriod::create(['company_id' => $company->id, 'fiscal_year_id' => $year->id, 'number' => $i + 1, 'start_date' => $ps, 'end_date' => $pe]);
+            }
+
+            return $year;
+        });
+    }
+
+    /**
+     * Change an open year's start / end at any time. Its monthly periods are rebuilt (a period keeps its
+     * open / closed state by number) and entries are re-attached to the period of their date. Refused when
+     * a posted entry would fall outside the new dates, or while a closing draft is waiting.
+     */
+    public function updateYearDates(FiscalYear $year, string $startDate, string $endDate, ?string $name, User $user): FiscalYear
+    {
+        $this->posting->authorize($user, Perm::YEAR_CLOSE);
+        if ($year->isClosed()) {
+            throw new AccountingException(__('The fiscal year is closed.'));
+        }
+        if ($year->closing_entry_id) {
+            throw new AccountingException(__('A closing entry is waiting for this year. Discard it before changing the dates.'));
+        }
+        [$start, $end] = $this->checkRange($year->company_id, $startDate, $endDate, $year->id);
+        $outside = JournalEntry::where('company_id', $year->company_id)->whereIn('status', ['posted', 'reversed'])
+            ->whereBetween('date', [$year->start_date->toDateString(), $year->end_date->toDateString()])
+            ->where(fn ($q) => $q->whereDate('date', '<', $start)->orWhereDate('date', '>', $end))->count();
+        if ($outside) {
+            throw new AccountingException(__(':n posted entries would fall outside the new dates. Keep them inside the year.', ['n' => $outside]));
+        }
+
+        return DB::transaction(function () use ($year, $start, $end, $name) {
+            $oldStart = $year->start_date->toDateString();
+            $year->forceFill(['start_date' => $start, 'end_date' => $end, 'name' => $name ?: self::defaultName($start, $end)])->save();
+            $periods = $year->periods()->reorder('number')->get()->keyBy('number');
+            $ranges = self::monthRanges($start, $end);
+            foreach ($ranges as $i => [$ps, $pe]) {
+                $p = $periods[$i + 1] ?? new FiscalPeriod(['company_id' => $year->company_id, 'fiscal_year_id' => $year->id, 'number' => $i + 1]);
+                $p->forceFill(['start_date' => $ps, 'end_date' => $pe])->save();
+                // query update: posted entries are otherwise read-only, and only their period link moves
+                DB::table('journal_entries')->where('company_id', $year->company_id)->whereNotNull('fiscal_period_id')
+                    ->whereBetween('date', [$ps->toDateString(), $pe->toDateString()])->update(['fiscal_period_id' => $p->id]);
+            }
+            $year->periods()->where('number', '>', count($ranges))->delete();
+            // the approved opening memo of this year moves with its start
+            DB::table('journal_entries')->where('company_id', $year->company_id)->where('type', 'opening')->where('status', 'approved')
+                ->whereDate('date', $oldStart)->update(['date' => $start->toDateString()]);
+
+            return $year->fresh();
+        });
+    }
+
+    /** @return array{0: CarbonImmutable, 1: CarbonImmutable} */
+    private function checkRange(int $companyId, string $startDate, ?string $endDate, ?int $ignoreYearId = null): array
+    {
         $start = CarbonImmutable::parse($startDate)->startOfDay();
         $end = $endDate ? CarbonImmutable::parse($endDate)->startOfDay() : $start->addMonthsNoOverflow(12)->subDay();
         if ($end->lt($start)) {
@@ -32,28 +94,30 @@ class PeriodService
         if ($end->gt($start->addMonthsNoOverflow(24)->subDay())) {
             throw new AccountingException(__('A fiscal year cannot be longer than 24 months.'));
         }
-        $overlap = FiscalYear::where('company_id', $company->id)
+        $overlap = FiscalYear::where('company_id', $companyId)->when($ignoreYearId, fn ($q) => $q->whereKeyNot($ignoreYearId))
             ->whereDate('start_date', '<=', $end)->whereDate('end_date', '>=', $start)->exists();
         if ($overlap) {
             throw new AccountingException(__('This fiscal year overlaps an existing one.'));
         }
 
-        return DB::transaction(function () use ($company, $start, $end, $name) {
-            $year = FiscalYear::create([
-                'company_id' => $company->id,
-                'name' => $name ?? ($start->year === $end->year ? (string) $start->year : $start->year.'/'.$end->year),
-                'start_date' => $start, 'end_date' => $end,
-            ]);
-            for ($i = 0, $ps = $start; $ps->lte($end); $i++, $ps = $start->addMonthsNoOverflow($i)) {
-                $pe = $ps->addMonthsNoOverflow(1)->subDay();
-                FiscalPeriod::create([
-                    'company_id' => $company->id, 'fiscal_year_id' => $year->id, 'number' => $i + 1,
-                    'start_date' => $ps, 'end_date' => $pe->gt($end) ? $end : $pe,
-                ]);
-            }
+        return [$start, $end];
+    }
 
-            return $year;
-        });
+    private static function defaultName(CarbonImmutable $start, CarbonImmutable $end): string
+    {
+        return $start->year === $end->year ? (string) $start->year : $start->year.'/'.$end->year;
+    }
+
+    /** @return list<array{0: CarbonImmutable, 1: CarbonImmutable}> monthly periods; the last one ends on $end */
+    private static function monthRanges(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        $out = [];
+        for ($i = 0, $ps = $start; $ps->lte($end); $i++, $ps = $start->addMonthsNoOverflow($i)) {
+            $pe = $ps->addMonthsNoOverflow(1)->subDay();
+            $out[] = [$ps, $pe->gt($end) ? $end : $pe];
+        }
+
+        return $out;
     }
 
     public function close(FiscalPeriod $period, User $user): void
@@ -205,7 +269,7 @@ class PeriodService
      * Step 3: the user reviewed the opening entry and approves it. The next fiscal year is created
      * (12 months by default) if it does not exist yet, and the entry is numbered and marked approved.
      */
-    public function approveOpening(JournalEntry $entry, User $user, ?string $endDate = null): FiscalYear
+    public function approveOpening(JournalEntry $entry, User $user, ?string $startDate = null, ?string $endDate = null): FiscalYear
     {
         $this->posting->authorize($user, Perm::YEAR_CLOSE);
         $prev = $this->yearOf($entry, 'opening');
@@ -213,11 +277,15 @@ class PeriodService
             throw new AccountingException(__('Post the closing entry of :y first.', ['y' => $prev->name]));
         }
         $company = $prev->company;
+        $date = $startDate ? CarbonImmutable::parse($startDate)->toDateString() : $entry->date->toDateString();
+        if ($date <= $prev->end_date->toDateString()) {
+            throw new AccountingException(__('The new year must start after :d.', ['d' => $prev->end_date->toDateString()]));
+        }
 
-        return DB::transaction(function () use ($entry, $user, $company) {
-            $date = $entry->date->toDateString();
+        return DB::transaction(function () use ($entry, $user, $company, $date, $endDate) {
             $next = FiscalYear::where('company_id', $company->id)->whereDate('start_date', $date)->first()
-                ?? $this->createYear($company, $date);
+                ?? $this->createYear($company, $date, null, $endDate);
+            $entry->forceFill(['date' => $date])->save();
             $entry->forceFill([
                 'status' => 'approved', 'number' => $this->sequences()->next($company->id, 'OPN', (int) $entry->date->format('Y')),
                 'posted_by' => $user->id, 'posted_at' => now(),
