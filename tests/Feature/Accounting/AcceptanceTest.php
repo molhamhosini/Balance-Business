@@ -80,6 +80,40 @@ class AcceptanceTest extends AccountingTestCase
         $this->assertSame(0, $tb['totals']['closing_dr']);
     }
 
+    public function test_posted_manual_entry_can_be_amended_through_the_service_only(): void
+    {
+        $e = $this->postedOpening();
+        $number = $e->number;
+        $e = $this->posting()->amendPosted($e, ['date' => '2026-11-02', 'description' => 'افتتاحي معدل'], [
+            ['account_id' => $this->acc('1114'), 'debit' => '8000', 'credit' => 0],
+            ['account_id' => $this->acc('3111'), 'debit' => 0, 'credit' => '8000'],
+        ], $this->accountant);
+        $this->assertSame('posted', $e->status);
+        $this->assertSame($number, $e->number);
+        $this->assertSame('2026-11-02', $e->date->toDateString());
+        $this->assertCount(2, $e->lines);
+        $log = AuditLog::where('action', 'amended')->where('auditable_id', $e->id)->first();
+        $this->assertNotNull($log);
+        $tb = app(ReportService::class)->trialBalance($this->company, '2026-11-01', '2026-11-30');
+        $this->assertSame(800000, $tb['totals']['closing_dr']);
+
+        // still balanced, still needs the posting permission, and a closed period stays closed
+        try {
+            $this->posting()->amendPosted($e, [], [['account_id' => $this->acc('1114'), 'debit' => '1', 'credit' => 0], ['account_id' => $this->acc('3111'), 'debit' => 0, 'credit' => '2']], $this->accountant);
+            $this->fail('unbalanced amendment');
+        } catch (AccountingException) {
+        }
+        $this->assertSame('8000.00', $e->fresh()->lines()->where('account_id', $this->acc('1114'))->value('debit'));
+        try {
+            $this->posting()->amendPosted($e, [], [], $this->entry);
+            $this->fail('data entry amended a posted entry');
+        } catch (AccountingException) {
+        }
+        app(PeriodService::class)->close(FiscalPeriod::where('company_id', $this->company->id)->whereDate('start_date', '2026-11-01')->first(), $this->chief);
+        $this->expectException(AccountingException::class);
+        $this->posting()->amendPosted($e->fresh(), [], [['account_id' => $this->acc('1114'), 'debit' => '5', 'credit' => 0], ['account_id' => $this->acc('3111'), 'debit' => 0, 'credit' => '5']], $this->accountant);
+    }
+
     public function test_accountant_cannot_reverse(): void
     {
         $e = $this->postedOpening();

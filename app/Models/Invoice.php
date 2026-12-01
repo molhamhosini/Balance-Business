@@ -36,6 +36,9 @@ class Invoice extends Model
 
     protected $guarded = ['id'];
 
+    /** Set only inside InvoiceService::amend(): lets a posted invoice and its lines be rewritten. */
+    public static bool $amending = false;
+
     protected $casts = [
         'date' => 'date', 'due_date' => 'date', 'posted_at' => 'datetime', 'einvoice_at' => 'datetime',
         'subtotal' => 'decimal:2', 'tax_total' => 'decimal:2', 'total' => 'decimal:2', 'fx_rate' => 'decimal:6', 'base_total' => 'decimal:2',
@@ -46,7 +49,7 @@ class Invoice extends Model
         static::creating(fn (Invoice $i) => $i->uuid ??= (string) Str::uuid());
         static::updating(function (Invoice $i) {
             $open = $i->isQuotation() ? ['draft', 'sent'] : ['draft'];
-            if (! in_array($i->getOriginal('status') ?? 'draft', $open, true) && array_diff(array_keys($i->getDirty()), self::MUTABLE_AFTER_POST)) {
+            if (! self::$amending && ! in_array($i->getOriginal('status') ?? 'draft', $open, true) && array_diff(array_keys($i->getDirty()), self::MUTABLE_AFTER_POST)) {
                 throw new AccountingException(__('A posted invoice cannot be modified. Issue a credit note instead.'));
             }
         });

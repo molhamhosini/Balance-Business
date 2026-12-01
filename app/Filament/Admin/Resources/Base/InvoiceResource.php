@@ -50,7 +50,14 @@ abstract class InvoiceResource extends Resource
     /** The offer document of this side: quotation (sales) or purchase order (purchases). */
     public static function offerKind(): string { return static::side() === 'sale' ? 'quotation' : 'purchase_order'; }
 
-    public static function isEditable(Model $record): bool { return $record->status === 'draft' || ($record instanceof Invoice && $record->isQuotation() && $record->status === 'sent'); }
+    public static function isEditable(Model $record): bool
+    {
+        return $record->status === 'draft'
+            || ($record instanceof Invoice && $record->isQuotation() && $record->status === 'sent')
+            || ($record instanceof Invoice && $record->status === 'posted' && ! in_array($record->einvoice_status, ['sent', 'accepted'], true) && auth()->user()?->can(Perm::INVOICES_POST));
+    }
+
+    public static function canDelete(Model $record): bool { return static::allowed(static::$createPermission ?? null) && $record->status === 'draft'; }
 
     public static function statusLabels(): array
     {

@@ -66,7 +66,7 @@ class InvoiceService
     {
         $this->posting->authorize($user, Perm::INVOICES_DRAFT);
         $editable = $inv->isQuotation() ? ['draft', 'sent'] : ['draft'];
-        if ($inv->exists && ! in_array($inv->getOriginal('status'), $editable, true)) {
+        if (! Invoice::$amending && $inv->exists && ! in_array($inv->getOriginal('status'), $editable, true)) {
             throw new AccountingException($inv->isQuotation() ? __('A converted or cancelled quotation cannot be modified.') : __('A posted invoice cannot be modified. Issue a credit note instead.'));
         }
         $this->validateHeader($inv);
@@ -77,7 +77,7 @@ class InvoiceService
         return DB::transaction(function () use ($inv, $lines, $user) {
             $before = $inv->exists ? $inv->getOriginal() : null;
             $inv->created_by ??= $user->id;
-            $inv->status = $inv->isQuotation() && $inv->exists ? $inv->getOriginal('status') : 'draft';
+            $inv->status = Invoice::$amending ? 'posted' : ($inv->isQuotation() && $inv->exists ? $inv->getOriginal('status') : 'draft');
             $inv->currency = $inv->currency ?: 'AED';
             if ($inv->currency === 'AED') {
                 $inv->fx_rate = 1;
@@ -134,7 +134,7 @@ class InvoiceService
                 $base += (int) round($net * $rate) + (int) round(($total - $net) * $rate);
             }
             $inv->forceFill(['subtotal' => Money::fromCents($sub), 'tax_total' => Money::fromCents($taxTotal), 'total' => Money::fromCents($sub + $taxTotal), 'base_total' => Money::fromCents($base)])->saveQuietly();
-            AuditLog::record($before ? 'updated' : 'created', $inv, $before ? array_intersect_key($before, array_flip(['date', 'party_id', 'total'])) : null, $inv->only(['date', 'party_id', 'total']));
+            AuditLog::record($before ? (Invoice::$amending ? 'amended' : 'updated') : 'created', $inv, $before ? array_intersect_key($before, array_flip(['date', 'party_id', 'total'])) : null, $inv->only(['date', 'party_id', 'total']));
 
             return $inv->fresh();
         });
@@ -234,6 +234,68 @@ class InvoiceService
                     Allocation::create(['company_id' => $inv->company_id, 'invoice_id' => $inv->original_invoice_id, 'credit_invoice_id' => $inv->id, 'amount' => Money::fromCents($amount), 'created_by' => $user->id]);
                     AuditLog::record('allocated', $inv->original, null, ['credit_note' => $number, 'amount' => Money::fromCents($amount)]);
                 }
+            }
+
+            return $inv->fresh();
+        });
+    }
+
+    /**
+     * Edit a posted sales / purchase invoice (or return) in place: same number, and its journal entry and
+     * stock moves are rebuilt from the new lines. Not allowed once sent electronically, when a posted return
+     * refers to it, in a closed period, or when payments already allocated would exceed the new total.
+     */
+    public function amend(Invoice $inv, array $lines, User $user): Invoice
+    {
+        $this->posting->authorize($user, Perm::INVOICES_POST);
+        $this->warnings = [];
+        $orig = Invoice::findOrFail($inv->id);
+        if ($orig->status !== 'posted' || $orig->isQuotation()) {
+            throw new AccountingException(__('Only a posted invoice can be edited this way.'));
+        }
+        if (in_array($orig->einvoice_status, ['sent', 'accepted'], true)) {
+            throw new AccountingException(__('This invoice was sent electronically and cannot be edited. Issue a credit note instead.'));
+        }
+        if (Invoice::where('original_invoice_id', $orig->id)->where('status', 'posted')->exists()) {
+            throw new AccountingException(__('A return was issued against this invoice. Cancel the return before editing it.'));
+        }
+        $hasPayments = $orig->allocations()->whereNotNull('voucher_id')->exists();
+        if ($hasPayments && ($inv->party_id != $orig->party_id || $inv->payment !== $orig->payment || $inv->currency !== $orig->currency)) {
+            throw new AccountingException(__('Payments are allocated to this invoice: the party, payment method and currency cannot be changed.'));
+        }
+        $entry = $orig->journalEntry ?? throw new AccountingException(__('This invoice has no journal entry.'));
+        if (! $user->canUseBranch($inv->branch)) {
+            throw new AccountingException(__('You are not allowed to work on this branch.'));
+        }
+
+        return DB::transaction(function () use ($inv, $lines, $user, $entry, $orig) {
+            Invoice::$amending = true;
+            try {
+                $this->inventory->removeMoves($orig);
+                $inv = $this->saveDraft($inv, $lines, $user);
+                if (Money::toCents($inv->total) <= 0) {
+                    throw new AccountingException(__('Add at least one line.'));
+                }
+                if ($inv->settledCents() > $inv->baseTotalCents() && ! $inv->isReturn()) {
+                    throw new AccountingException(__('Payments already allocated (:a) exceed the new total.', ['a' => Money::format($inv->settledCents())]));
+                }
+                $this->posting->amendPosted($entry, [
+                    'date' => $inv->date->toDateString(), 'branch_id' => $inv->branch_id,
+                    'description' => __(Invoice::KINDS[$inv->kind]).' — '.$inv->party->name.($inv->supplier_invoice_number ? ' ('.$inv->supplier_invoice_number.')' : ''),
+                    'reference' => $inv->supplier_invoice_number,
+                ], array_merge($this->journalLines($inv), $this->stockLines($inv, $entry->id)), $user, system: true);
+
+                // A credit/debit note: its automatic settlement of the original follows the new amount.
+                $auto = $inv->creditAllocations()->whereNull('voucher_id')->first();
+                if ($auto && $inv->original) {
+                    $auto->delete();
+                    $amount = min($inv->baseTotalCents(), $inv->original->fresh()->openCents());
+                    if ($amount > 0) {
+                        Allocation::create(['company_id' => $inv->company_id, 'invoice_id' => $inv->original_invoice_id, 'credit_invoice_id' => $inv->id, 'amount' => Money::fromCents($amount), 'created_by' => $user->id]);
+                    }
+                }
+            } finally {
+                Invoice::$amending = false;
             }
 
             return $inv->fresh();

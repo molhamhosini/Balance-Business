@@ -287,6 +287,7 @@ class InvoicingTest extends AccountingTestCase
 
     public function test_credit_note_reverses_vat_and_settles_the_invoice(): void
     {
+        $this->travelTo('2026-11-20'); // the credit note is dated today
         $c = $this->party('customer');
         $inv = $this->invoices()->post($this->invoice('sale', $c, [$this->line('4111', '4', '100')]), $this->accountant);
         $cn = $this->invoices()->makeReturn($inv, $this->entry);
@@ -385,6 +386,65 @@ class InvoicingTest extends AccountingTestCase
         app(EInvoiceService::class)->setStatus($inv, 'sent', $this->chief, 'ASP-1');
         $this->expectException(AccountingException::class);
         $this->invoices()->cancel($inv->fresh(), $this->chief, 'error');
+    }
+
+    public function test_posted_invoice_can_be_edited_and_its_entry_follows(): void
+    {
+        $c = $this->party('customer');
+        $inv = $this->invoices()->post($this->invoice('sale', $c, [$this->line('4111', '1', '100')]), $this->accountant);
+        $entryId = $inv->journal_entry_id;
+
+        $inv->fill(['date' => '2026-11-07']);
+        $inv = $this->invoices()->amend($inv, [$this->line('4111', '3', '100')], $this->accountant);
+        $this->assertSame('posted', $inv->status);
+        $this->assertSame('INV-2026-00001', $inv->number);
+        $this->assertSame('315.00', $inv->total);
+        $this->assertSame($entryId, $inv->journal_entry_id);
+        $entry = $inv->journalEntry;
+        $this->assertSame('INV-2026-00001', $entry->number);
+        $this->assertSame('2026-11-07', $entry->date->toDateString());
+        $lines = $entry->lines->keyBy(fn ($l) => $l->account->code);
+        $this->assertSame('315.00', $lines['1131']->debit);
+        $this->assertSame('15.00', $lines['2131']->credit);
+        $this->assertSame(31500, $c->balance());
+        $this->assertSame(1500, app(ReportService::class)->vat201($this->company, '2026-11-01', '2026-11-30')['1.1']['vat']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'amended', 'auditable_id' => $entry->id]);
+
+        // its entry cannot be edited directly: only through the invoice
+        try {
+            $this->posting()->amendPosted($entry, [], [], $this->chief);
+            $this->fail('generated entry edited directly');
+        } catch (AccountingException) {
+        }
+        // a data-entry user cannot edit a posted invoice
+        try {
+            $this->invoices()->amend($inv, [$this->line('4111', '1', '100')], $this->entry);
+            $this->fail('data entry edited a posted invoice');
+        } catch (AccountingException) {
+        }
+    }
+
+    public function test_posted_invoice_edit_respects_payments_and_e_invoicing(): void
+    {
+        $c = $this->party('customer');
+        $inv = $this->invoices()->post($this->invoice('sale', $c, [$this->line('4111', '4', '100')]), $this->accountant);
+        $this->postedOpening();
+        $v = $this->invoices()->registerPayment($inv, ['date' => '2026-11-20', 'cash_account_id' => $this->acc('1114'), 'amount' => '300'], $this->entry, $this->vouchers());
+        $this->vouchers()->post($v, $this->accountant);
+        $this->assertSame('partial', $inv->fresh()->paymentState());
+        try {
+            $this->invoices()->amend($inv->fresh(), [$this->line('4111', '1', '100')], $this->accountant);
+            $this->fail('total below payments allowed');
+        } catch (AccountingException) {
+        }
+        $this->assertSame('420.00', $inv->fresh()->total);
+        $inv = $this->invoices()->amend($inv->fresh(), [$this->line('4111', '3', '100')], $this->accountant);
+        $this->assertSame('315.00', $inv->total);
+        $this->assertSame('partial', $inv->paymentState());
+
+        app(EInvoiceService::class)->setStatus($inv, 'sent', $this->chief, 'ASP-1');
+        $this->expectException(AccountingException::class);
+        $this->invoices()->amend($inv->fresh(), [$this->line('4111', '2', '100')], $this->accountant);
     }
 
     public function test_cancel_reverses_entry_and_vat(): void

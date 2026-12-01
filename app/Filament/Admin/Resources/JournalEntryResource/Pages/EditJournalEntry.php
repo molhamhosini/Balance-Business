@@ -28,7 +28,9 @@ class EditJournalEntry extends EditRecord
         $lines = $data['lines'] ?? [];
         unset($data['lines']);
         try {
-            return app(PostingService::class)->updateDraft($record, $data, $lines, auth()->user());
+            return $record->status === 'posted'
+                ? app(PostingService::class)->amendPosted($record, $data, $lines, auth()->user())
+                : app(PostingService::class)->updateDraft($record, $data, $lines, auth()->user());
         } catch (AccountingException $e) {
             Notification::make()->danger()->title(__('Rejected'))->body($e->getMessage())->send();
             throw new Halt;
@@ -39,13 +41,18 @@ class EditJournalEntry extends EditRecord
     {
         return [
             Actions\ViewAction::make(),
-            Actions\DeleteAction::make()->label(__('Delete draft'))
+            Actions\DeleteAction::make()->label(__('Delete draft'))->visible(fn () => $this->record->isDraft())
                 ->using(function (Model $record) {
                     app(PostingService::class)->deleteDraft($record, auth()->user());
 
                     return true;
                 }),
         ];
+    }
+
+    public function getSubheading(): ?string
+    {
+        return $this->record->status === 'posted' ? __('This entry is posted: your changes apply to it directly and are recorded in the audit log.') : null;
     }
 
     protected function getRedirectUrl(): string

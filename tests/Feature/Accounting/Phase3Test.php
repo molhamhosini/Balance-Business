@@ -84,6 +84,30 @@ class Phase3Test extends AccountingTestCase
         $this->assertSame('3300.00', $item->fresh()->stock_value);
     }
 
+    public function test_editing_a_posted_sale_rebuilds_its_stock_and_cost(): void
+    {
+        $item = $this->item();
+        $this->doc('opening', [['item_id' => $item->id, 'quantity' => '100', 'unit_cost' => '20']], ['counter_account_id' => $this->acc('3111')]);
+        $sale = $this->sale($this->party('customer'), [['item_id' => $item->id, 'quantity' => '30', 'unit_price' => '40']]);
+        $this->assertSame('70.000', $item->fresh()->qty_on_hand);
+
+        $sale = $this->invoices()->amend($sale, [['item_id' => $item->id, 'quantity' => '10', 'unit_price' => '40']], $this->accountant);
+        $sale = $this->invoices()->amend($sale, [['item_id' => $item->id, 'quantity' => '12', 'unit_price' => '40']], $this->accountant);
+        $item->refresh();
+        $this->assertSame('88.000', $item->qty_on_hand);
+        $this->assertSame('1760.00', $item->stock_value);
+        $lines = $sale->journalEntry->lines->keyBy(fn ($l) => $l->account->code);
+        $this->assertSame('240.00', $lines['5111']->debit, 'COGS 12 × 20');
+        $this->assertSame('480.00', $lines['4117']->credit);
+        $tb = app(ReportService::class)->sums($this->company, null, '2026-11-30');
+        $this->assertSame(Money::toCents($item->stock_value), ($tb[$this->acc('1146')]['d'] ?? 0) - ($tb[$this->acc('1146')]['c'] ?? 0));
+
+        // cancelling after an edit still puts back exactly what is out
+        $this->invoices()->cancel($sale, $this->chief, 'test');
+        $this->assertSame('100.000', $item->fresh()->qty_on_hand);
+        $this->assertSame('2000.00', $item->fresh()->stock_value);
+    }
+
     public function test_negative_stock_is_blocked_unless_allowed(): void
     {
         $item = $this->item();

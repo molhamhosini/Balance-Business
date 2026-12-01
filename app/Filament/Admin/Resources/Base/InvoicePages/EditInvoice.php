@@ -27,9 +27,12 @@ abstract class EditInvoice extends EditRecord
             $data['cash_account_id'] = null;
         }
         try {
+            $posted = $record->status === 'posted';
             $record->fill($data);
 
-            return app(InvoiceService::class)->saveDraft($record, $lines, auth()->user());
+            return $posted
+                ? app(InvoiceService::class)->amend($record, $lines, auth()->user())
+                : app(InvoiceService::class)->saveDraft($record, $lines, auth()->user());
         } catch (AccountingException $e) {
             Notification::make()->danger()->title(__('Rejected'))->body($e->getMessage())->persistent()->send();
             throw new Halt;
@@ -42,6 +45,11 @@ abstract class EditInvoice extends EditRecord
             Actions\ViewAction::make(),
             Actions\DeleteAction::make()->label(__('Delete draft'))->visible(fn () => $this->record->status === 'draft'),
         ];
+    }
+
+    public function getSubheading(): ?string
+    {
+        return $this->record->status === 'posted' ? __('This invoice is posted: saving updates its journal entry and stock automatically, with the same number.') : null;
     }
 
     protected function getRedirectUrl(): string

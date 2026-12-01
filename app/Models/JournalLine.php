@@ -16,7 +16,7 @@ class JournalLine extends Model
     {
         $guard = function (JournalLine $l) {
             $entry = JournalEntry::find($l->journal_entry_id);
-            if ($entry && $entry->status !== 'draft') {
+            if ($entry && $entry->status !== 'draft' && ! JournalEntry::$amending) {
                 throw new AccountingException(__('Lines of a posted entry cannot be changed.'));
             }
         };
