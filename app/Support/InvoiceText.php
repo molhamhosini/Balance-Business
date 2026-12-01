@@ -115,6 +115,22 @@ class InvoiceText
         return (string) $line->description;
     }
 
+    /** Common Arabic unit names, written in English on English copies; any other unit prints as entered. */
+    private const UNITS_EN = [
+        'كغ' => 'kg', 'كيلو' => 'kg', 'كيلوغرام' => 'kg', 'كجم' => 'kg', 'غرام' => 'g', 'غ' => 'g', 'طن' => 'ton',
+        'كرتونة' => 'carton', 'كرتون' => 'carton', 'علبة' => 'box', 'صندوق' => 'box', 'كيس' => 'bag', 'ربطة' => 'bundle',
+        'حبة' => 'pc', 'قطعة' => 'pc', 'عدد' => 'pc', 'رأس' => 'head', 'راس' => 'head', 'ذبيحة' => 'carcass',
+        'لتر' => 'L', 'ليتر' => 'L', 'متر' => 'm', 'ساعة' => 'hr', 'يوم' => 'day', 'شهر' => 'month', 'خدمة' => 'service',
+        'طبق' => 'dish', 'وجبة' => 'meal', 'صحن' => 'plate', 'سيخ' => 'skewer', 'دزينة' => 'dozen',
+    ];
+
+    public static function unit(?string $unit, string $lang): string
+    {
+        $u = trim((string) $unit);
+
+        return $lang === 'en' ? (self::UNITS_EN[$u] ?? $u) : $u;
+    }
+
     public static function name(?object $model, string $lang): string
     {
         if (! $model) {

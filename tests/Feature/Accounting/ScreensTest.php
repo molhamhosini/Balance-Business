@@ -175,6 +175,9 @@ class ScreensTest extends AccountingTestCase
         $this->assertStringNotContainsString('العميل', $en->getContent(), 'English print has no Arabic labels');
         $inv->branch->update(['name_en' => 'Main Branch']);
         $this->get(route('invoice.print', [$inv, 'lang' => 'en']))->assertSee('Main Branch')->assertDontSee($inv->branch->name_ar);
+        $this->assertSame('kg', \App\Support\InvoiceText::unit('كغ', 'en'));
+        $this->assertSame('كغ', \App\Support\InvoiceText::unit('كغ', 'ar'));
+        $this->assertSame('سطل', \App\Support\InvoiceText::unit('سطل', 'en'));
         $ar = $this->get(route('invoice.print', $inv))->assertOk()->assertSee('dir="rtl"', false)->assertSee('فاتورة ضريبية');
         $this->assertStringNotContainsString('Bill to', $ar->getContent(), 'Arabic print has no English labels');
         $sharing = app(\App\Services\Accounting\InvoiceSharing::class);

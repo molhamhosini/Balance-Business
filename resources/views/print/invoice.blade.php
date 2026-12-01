@@ -132,7 +132,7 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
     <tbody>
     @foreach ($inv->lines as $i => $l)
       <tr><td class="c">{{ $i + 1 }}</td><td>{{ \App\Support\InvoiceText::lineDescription($l, $lang) }}</td>
-        <td class="num"><span class="n">{{ $num($l->quantity) }}</span> {{ $l->unit }}</td>
+        <td class="num"><span class="n">{{ $num($l->quantity) }}</span> {{ \App\Support\InvoiceText::unit($l->unit, $lang) }}</td>
         <td class="num"><span class="n">{{ $num($l->unit_price) }}</span></td>
         <td class="num"><span class="n">{{ $m($l->net) }}</span></td>
         <td class="num"><span class="n">{{ $l->taxCode ? ($l->taxCode->type === 'standard' || $l->taxCode->type === 'reverse_charge' ? $num($l->taxCode->rate).'%' : $l->taxCode->code) : '—' }}</span></td>
