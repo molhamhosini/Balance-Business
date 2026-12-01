@@ -22,7 +22,7 @@ Route::get('/vouchers/{voucher}/print', function (\App\Models\Voucher $voucher) 
 Route::get('/i/{invoice}', function (\App\Models\Invoice $invoice) {
     abort_unless($invoice->isSendable(), 404);
 
-    return view('print.invoice', ['inv' => $invoice->load(['company', 'branch', 'party', 'lines.taxCode', 'original']), 'lang' => request('lang'),
+    return view('print.invoice', ['inv' => $invoice->load(['company', 'branch', 'party', 'lines.taxCode', 'lines.item', 'original']), 'lang' => request('lang'),
         'signUrl' => $invoice->receiver_signed_at ? null : \Illuminate\Support\Facades\URL::temporarySignedRoute('invoice.sign', now()->addDay(), ['invoice' => $invoice->id] + (request('lang') === 'en' ? ['lang' => 'en'] : []))]);
 })->middleware(['web', 'signed'])->name('invoice.shared');
 
@@ -58,7 +58,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/invoices/{invoice}/print', function (\App\Models\Invoice $invoice) {
         abort_unless(auth()->user()->canAccessTenant($invoice->company) && auth()->user()->can(\App\Support\Perm::INVOICES_VIEW), 403);
 
-        return view('print.invoice', ['inv' => $invoice->load(['company', 'branch', 'party', 'lines.taxCode', 'original']), 'lang' => request('lang')]);
+        return view('print.invoice', ['inv' => $invoice->load(['company', 'branch', 'party', 'lines.taxCode', 'lines.item', 'original']), 'lang' => request('lang')]);
     })->name('invoice.print');
 
     Route::get('/invoices/{invoice}/pdf', function (\App\Models\Invoice $invoice) {
