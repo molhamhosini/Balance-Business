@@ -15,7 +15,7 @@ class InvoiceExport
 {
     public static function logoFile(Company $c): ?string
     {
-        $file = $c->logo_path ? Storage::disk('public')->path($c->logo_path) : null;
+        $file = \App\Support\LogoTrim::file($c->logo_path);
 
         return $file && is_file($file) ? $file : null;
     }

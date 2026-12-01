@@ -16,7 +16,7 @@ h1{margin:0 0 3px;font-size:16pt}
 .head .muted{line-height:1.45}
 .title{font-size:15pt;color:#fff;background:#0f766e;padding:6px;font-weight:bold;text-align:center}
 .doc td{border:0.5px solid #d7dee5;padding:4px 6px}
-.doc td.v{text-align:{{ $end }};font-weight:bold}
+.doc td.v{text-align:center;font-weight:bold}
 .muted{color:#5b6b7b}
 .stamp{color:#e11d48;font-weight:bold;font-size:12pt;text-align:center;border:1.5px solid #e11d48;padding:4px;margin-top:8px}
 .box{border:0.5px solid #d7dee5;padding:8px 10px;vertical-align:top;line-height:1.5}
