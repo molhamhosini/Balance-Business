@@ -211,6 +211,19 @@ class InvoicingTest extends AccountingTestCase
         $this->get(\App\Filament\Admin\Resources\CustomerResource::getUrl('view', ['record' => $expired, 'tenant' => $this->company]))->assertOk()->assertSee('CN-123');
     }
 
+    public function test_due_date_fills_from_payment_terms_and_stays_editable(): void
+    {
+        $c = $this->party('customer', ['payment_terms_days' => 45]);
+        $this->actingAs($this->chief);
+        \Filament\Facades\Filament::setTenant($this->company);
+        $page = \Livewire\Livewire::test(\App\Filament\Admin\Resources\SalesInvoiceResource\Pages\CreateInvoice::class)
+            ->fillForm(['date' => '2026-11-10'])->fillForm(['party_id' => $c->id])
+            ->assertFormSet(['due_date' => '2026-12-25'])
+            ->fillForm(['date' => '2026-11-20'])->assertFormSet(['due_date' => '2027-01-04'])
+            ->fillForm(['kind' => 'quotation'])->assertFormSet(['due_date' => '2026-12-20']);
+        $page->fillForm(['kind' => 'sale', 'due_date' => '2026-12-01'])->assertFormSet(['due_date' => '2026-12-01']); // edited by hand
+    }
+
     public function test_customer_form_saves_the_trade_license_with_its_copy(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');
