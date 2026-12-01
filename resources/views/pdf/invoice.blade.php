@@ -110,14 +110,15 @@ h1{margin:0 0 3px;font-size:16pt}
 @php($sg = \App\Support\InvoiceText::signer($inv, $lang))
 <table class="sign" style="margin-top:22px">
 <tr>
-  <td style="width:44%;border:0;height:24mm"></td><td style="width:12%;border:0"></td>
+  @php($rs = \App\Support\DocImage::dataUri($inv->receiver_signature_path))
+  <td style="width:44%;border:0;height:24mm;vertical-align:bottom;text-align:center">@if($rs)<img src="{{ $rs }}" style="height:16mm;width:auto">@endif</td><td style="width:12%;border:0"></td>
   <td style="width:44%;border:0;height:24mm;vertical-align:bottom;text-align:center">
     @if($sg && $sg['stamp'])<img src="{{ $sg['stamp'] }}" style="height:24mm;width:auto">@endif
     @if($sg && $sg['signature'])<img src="{{ $sg['signature'] }}" style="height:16mm;width:auto">@endif
   </td>
 </tr>
 <tr>
-  <td style="width:44%">{{ $inv->isSale() ? $t['received_by'] : $t['supplier'] }}</td><td style="width:12%;border:0"></td>
+  <td style="width:44%">{{ $inv->isSale() ? $t['received_by'] : $t['supplier'] }}@if($inv->receiver_signed_at)<br><span style="color:#111;font-weight:bold">{{ $inv->receiver_name }}</span><br><span style="font-size:8pt">{{ $t['signed_on'] }} {{ $inv->receiver_signed_at->format('Y-m-d H:i') }}</span>@endif</td><td style="width:12%;border:0"></td>
   <td style="width:44%">{{ $inv->isSale() ? $t['issued_by'] : $t['approved_by'] }}@if($sg)<br><span style="color:#111;font-weight:bold">{{ $sg['name'] }}</span>@if($sg['role']) <span>({{ $sg['role'] }})</span>@endif @endif</td>
 </tr>
 </table>

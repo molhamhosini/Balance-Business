@@ -960,5 +960,9 @@
     "The new year must start after :d.": "يجب أن تبدأ السنة الجديدة بعد :d.",
     "Start of the new year": "بداية السنة الجديدة",
     "End of the new year": "نهاية السنة الجديدة",
-    "You can change these dates later from Fiscal years.": "يمكنك تعديل هذه التواريخ لاحقاً من شاشة السنوات المالية."
+    "You can change these dates later from Fiscal years.": "يمكنك تعديل هذه التواريخ لاحقاً من شاشة السنوات المالية.",
+    "This document cannot be signed.": "لا يمكن توقيع هذا المستند.",
+    "This document is already signed.": "تم توقيع هذا المستند مسبقاً.",
+    "Write your name.": "اكتب اسمك.",
+    "Draw your signature first.": "ارسم توقيعك أولاً."
 }

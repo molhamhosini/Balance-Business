@@ -64,14 +64,20 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
 .sign .signer{color:var(--ink,#111)}
 .foot{margin-top:18px;padding-top:8px;border-top:2px solid var(--brand);display:flex;justify-content:space-between;color:var(--muted);font-size:11.5px}
 @page{size:A4;margin:0}
+.signpad{max-width:210mm;margin:0 auto 24px;background:#fff;border-radius:10px;padding:14px 16px;box-shadow:0 2px 14px rgba(0,0,0,.08)}
+.signpad canvas{display:block;width:100%;max-width:600px;height:auto;aspect-ratio:3/1;border:2px dashed #9aa7b4;border-radius:8px;margin:8px 0;touch-action:none;background:#fafcfc}
+.signpad .row{display:flex;gap:8px;flex-wrap:wrap}.signpad input{flex:1;min-width:160px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.signpad button{background:var(--brand);color:#fff;border:0;border-radius:6px;padding:8px 18px;font:inherit;font-weight:bold;cursor:pointer}.signpad button.alt{background:#eef2f5;color:var(--ink,#111)}
+.signpad .ok{color:#0f5f58;font-weight:bold}.signpad .err{color:#e11d48;margin-bottom:6px}
 @media print{
+  .signpad{display:none}
   html,body{background:#fff}
   .toolbar{display:none}
   .page{margin:0;box-shadow:none;width:auto;min-height:297mm}
   table.lines th,.doc .t,.totals tr:last-child td,table.lines tbody tr:nth-child(even) td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   table.lines tr{page-break-inside:avoid}
 }
-@media screen and (max-width:820px){.page{width:auto;min-height:0;margin:8px;padding:16px}.head,.bottom{flex-direction:column}.co,.doc,.totals,.totwrap{max-width:none;width:100%}.parties{grid-template-columns:1fr}}
+@media screen and (max-width:820px){.page{width:auto;min-height:0;margin:8px;padding:16px;overflow-x:auto}.head,.bottom{flex-direction:column}.co,.doc,.totals,.totwrap{max-width:none;width:100%}.parties{grid-template-columns:1fr}}
 </style></head>
 <body>
 <div class="toolbar"><button onclick="window.print()">{{ $t['print'] }}</button></div>
@@ -154,12 +160,41 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
 
   @php($sg = \App\Support\InvoiceText::signer($inv, $lang))
   <div class="sign">
-    <div><span class="sig-space"></span>{{ $inv->isSale() ? $t['received_by'] : $t['supplier'] }}</div>
+    @php($rs = \App\Support\DocImage::dataUri($inv->receiver_signature_path))
+    <div><span class="sig-space">@if($rs)<img class="sig" src="{{ $rs }}" alt="">@endif</span>{{ $inv->isSale() ? $t['received_by'] : $t['supplier'] }}@if($inv->receiver_signed_at)<br><b class="signer">{{ $inv->receiver_name }}</b><br><small>{{ $t['signed_on'] }} <span class="n">{{ $inv->receiver_signed_at->format('Y-m-d H:i') }}</span></small>@endif</div>
     <div><span class="sig-space">@if($sg && $sg['stamp'])<img class="cstamp" src="{{ $sg['stamp'] }}" alt="">@endif @if($sg && $sg['signature'])<img class="sig" src="{{ $sg['signature'] }}" alt="">@endif</span>{{ $inv->isSale() ? $t['issued_by'] : $t['approved_by'] }}@if($sg)<br><b class="signer">{{ $sg['name'] }}</b>@if($sg['role']) ({{ $sg['role'] }})@endif @endif</div>
   </div>
   <div class="spacer"></div>
   <div class="foot"><span>{{ \App\Support\InvoiceText::name($c, $lang) }}@if($c->trn) · {{ $t['trn'] }} <span class="n">{{ $c->trn }}</span>@endif</span><span>{{ \App\Support\InvoiceText::printedBy($lang) }}</span></div>
 </div>
+@if(! empty($signUrl) || session('signed') || session('sign_error'))
+<div class="signpad">
+  @if(session('signed'))<div class="ok">{{ $t['signed_ok'] }}</div>
+  @else
+  @if(session('sign_error'))<div class="err">{{ session('sign_error') }}</div>@endif
+  @if(! empty($signUrl))
+  <form method="post" action="{{ $signUrl }}" onsubmit="return padSubmit(this)">
+    @csrf
+    <b>{{ $t['sign_here'] }}</b>
+    <canvas id="pad" width="600" height="200"></canvas>
+    <input type="hidden" name="signature">
+    <div class="row"><input name="name" required maxlength="120" placeholder="{{ $t['your_name'] }}">
+      <button type="button" class="alt" onclick="padClear()">{{ $t['clear'] }}</button><button type="submit">{{ $t['sign'] }}</button></div>
+  </form>
+  @endif
+  @endif
+</div>
+<script>
+var pad=document.getElementById('pad'),ctx=pad&&pad.getContext('2d'),drawing=false,inked=false;
+function pos(e){var r=pad.getBoundingClientRect();return [(e.clientX-r.left)*pad.width/r.width,(e.clientY-r.top)*pad.height/r.height];}
+if(pad){ctx.lineWidth=3;ctx.lineCap='round';ctx.strokeStyle='#123';
+pad.addEventListener('pointerdown',function(e){drawing=true;inked=true;var p=pos(e);ctx.beginPath();ctx.moveTo(p[0],p[1]);pad.setPointerCapture(e.pointerId);e.preventDefault();});
+pad.addEventListener('pointermove',function(e){if(!drawing)return;var p=pos(e);ctx.lineTo(p[0],p[1]);ctx.stroke();e.preventDefault();});
+['pointerup','pointercancel'].forEach(function(t){pad.addEventListener(t,function(){drawing=false;});});}
+function padClear(){ctx.clearRect(0,0,pad.width,pad.height);inked=false;}
+function padSubmit(f){if(!inked){pad.style.borderColor='#e11d48';return false;}f.signature.value=pad.toDataURL('image/png');return true;}
+</script>
+@endif
 <script>
 // shrink the company name until it fits on one line (long names, narrow pages)
 function fitNames(){document.querySelectorAll('h1.fit').forEach(function(h){h.style.fontSize='';var s=parseFloat(getComputedStyle(h).fontSize);while(h.scrollWidth>h.clientWidth+1&&s>11){s-=0.5;h.style.fontSize=s+'px';}});}

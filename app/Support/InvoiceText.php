@@ -18,7 +18,7 @@ class InvoiceText
         'description' => ['الوصف', 'Description'], 'qty' => ['الكمية', 'Qty'], 'unit_price' => ['سعر الوحدة', 'Unit price'], 'net' => ['قبل الضريبة', 'Net'],
         'rate' => ['النسبة', 'Rate'], 'vat' => ['الضريبة', 'VAT'], 'line_total' => ['الإجمالي', 'Total'],
         'subtotal' => ['الإجمالي قبل الضريبة', 'Total excl. VAT'], 'vat_total' => ['ضريبة القيمة المضافة', 'VAT'], 'total' => ['الإجمالي شامل الضريبة', 'Total incl. VAT'],
-        'reverse' => ['الاحتساب العكسي مطبق', 'Reverse charge applies'], 'received_by' => ['توقيع المستلم', 'Received by'], 'issued_by' => ['توقيع البائع', 'Issued by'],
+        'reverse' => ['الاحتساب العكسي مطبق', 'Reverse charge applies'], 'received_by' => ['توقيع المستلم', 'Received by'], 'sign_here' => ['وقّع هنا لتأكيد الاستلام', 'Sign here to confirm receipt'], 'your_name' => ['اسمك', 'Your name'], 'clear' => ['مسح', 'Clear'], 'sign' => ['توقيع', 'Sign'], 'signed_ok' => ['شكراً، تم حفظ توقيعك.', 'Thank you, your signature was saved.'], 'signed_on' => ['وُقّع في', 'Signed on'], 'issued_by' => ['توقيع البائع', 'Issued by'],
         'approved_by' => ['المعتمد', 'Approved by'], 'cancelled' => ['ملغاة', 'CANCELLED'], 'draft' => ['مسودة — ليست فاتورة ضريبية', 'DRAFT — not a tax invoice'],
         'printed_by' => ['طُبعت بواسطة', 'Printed by'],
         'print' => ['طباعة', 'Print'], 'view_link' => ['عرض وطباعة المستند', 'View and print the document'],
