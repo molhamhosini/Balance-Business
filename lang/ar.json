@@ -964,5 +964,9 @@
     "This document cannot be signed.": "لا يمكن توقيع هذا المستند.",
     "This document is already signed.": "تم توقيع هذا المستند مسبقاً.",
     "Write your name.": "اكتب اسمك.",
-    "Draw your signature first.": "ارسم توقيعك أولاً."
+    "Draw your signature first.": "ارسم توقيعك أولاً.",
+    "Invoice description": "بيان الفاتورة",
+    "Total incl. VAT": "الإجمالي مع الضريبة",
+    "Columns": "الأعمدة",
+    "The chosen columns are used on screen, in print, export and send.": "الأعمدة المختارة تظهر في الشاشة والطباعة والتصدير والإرسال."
 }
