@@ -32,7 +32,7 @@ class Invoice extends Model
 
     public const EINVOICE = ['not_sent' => 'لم تُرسل', 'sent' => 'مرسلة', 'accepted' => 'مقبولة', 'rejected' => 'مرفوضة'];
 
-    private const MUTABLE_AFTER_POST = ['status', 'einvoice_status', 'einvoice_reference', 'einvoice_reason', 'einvoice_at', 'updated_at'];
+    private const MUTABLE_AFTER_POST = ['status', 'einvoice_status', 'einvoice_reference', 'einvoice_reason', 'einvoice_at', 'receiver_signature_path', 'receiver_name', 'receiver_signed_at', 'receiver_ip', 'updated_at'];
 
     protected $guarded = ['id'];
 
@@ -40,7 +40,7 @@ class Invoice extends Model
     public static bool $amending = false;
 
     protected $casts = [
-        'date' => 'date', 'due_date' => 'date', 'posted_at' => 'datetime', 'einvoice_at' => 'datetime',
+        'date' => 'date', 'due_date' => 'date', 'posted_at' => 'datetime', 'receiver_signed_at' => 'datetime', 'einvoice_at' => 'datetime',
         'subtotal' => 'decimal:2', 'tax_total' => 'decimal:2', 'total' => 'decimal:2', 'fx_rate' => 'decimal:6', 'base_total' => 'decimal:2',
     ];
 

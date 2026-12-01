@@ -22,8 +22,20 @@ Route::get('/vouchers/{voucher}/print', function (\App\Models\Voucher $voucher) 
 Route::get('/i/{invoice}', function (\App\Models\Invoice $invoice) {
     abort_unless($invoice->isSendable(), 404);
 
-    return view('print.invoice', ['inv' => $invoice->load(['company', 'branch', 'party', 'lines.taxCode', 'original']), 'lang' => request('lang')]);
+    return view('print.invoice', ['inv' => $invoice->load(['company', 'branch', 'party', 'lines.taxCode', 'original']), 'lang' => request('lang'),
+        'signUrl' => $invoice->receiver_signed_at ? null : \Illuminate\Support\Facades\URL::temporarySignedRoute('invoice.sign', now()->addDay(), ['invoice' => $invoice->id] + (request('lang') === 'en' ? ['lang' => 'en'] : []))]);
 })->middleware(['web', 'signed'])->name('invoice.shared');
+
+// The customer signs the shared invoice (drawn on the page); the link above hands out a one-day signed form address.
+Route::post('/i/{invoice}/sign', function (\App\Models\Invoice $invoice, \Illuminate\Http\Request $request) {
+    try {
+        app(\App\Services\Accounting\ReceiverSignature::class)->sign($invoice, (string) $request->input('signature'), (string) $request->input('name'), $request->ip());
+    } catch (\App\Exceptions\AccountingException $e) {
+        return back()->with('sign_error', $e->getMessage());
+    }
+
+    return back()->with('signed', true);
+})->middleware(['web', 'signed', 'throttle:10,1'])->name('invoice.sign');
 
 // Report PDF shared by WhatsApp: signed, expiring link to a generated file.
 Route::get('/r/{file}', function (string $file) {

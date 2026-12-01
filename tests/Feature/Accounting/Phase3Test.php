@@ -213,6 +213,38 @@ class Phase3Test extends AccountingTestCase
         $this->get('/i/'.$inv->id)->assertForbidden();                         // unsigned link is refused
     }
 
+    public function test_customer_signs_the_shared_invoice_and_it_prints_in_received_by(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $c = $this->party('customer');
+        $inv = $this->invoices()->post($this->invoices()->saveDraft(new Invoice(['company_id' => $this->company->id, 'branch_id' => $this->branchId(), 'kind' => 'sale', 'payment' => 'credit', 'party_id' => $c->id, 'date' => '2026-11-06']),
+            [['account_id' => $this->acc('4111'), 'description' => 'لحم', 'quantity' => '1', 'unit_price' => '100', 'tax_code_id' => $this->tax('SR')]], $this->entry), $this->accountant);
+        $page = $this->get(app(\App\Services\Accounting\InvoiceSharing::class)->link($inv))->assertOk()->assertSee('وقّع هنا لتأكيد الاستلام');
+        preg_match('#action="([^"]+/sign[^"]*)"#', $page->getContent(), $m);
+        $signUrl = html_entity_decode($m[1]);
+
+        $im = imagecreatetruecolor(60, 20);
+        imageline($im, 2, 10, 58, 12, imagecolorallocate($im, 255, 255, 255));
+        ob_start();
+        imagepng($im);
+        $png = 'data:image/png;base64,'.base64_encode(ob_get_clean());
+
+        $this->post('/i/'.$inv->id.'/sign', ['signature' => $png, 'name' => 'أحمد'])->assertForbidden(); // needs the signed address
+        $this->post($signUrl, ['signature' => 'data:image/png;base64,xyz', 'name' => 'أحمد'])->assertSessionHas('sign_error');
+        $this->post($signUrl, ['signature' => $png, 'name' => 'أحمد'])->assertSessionHas('signed');
+        $inv->refresh();
+        $this->assertSame('أحمد', $inv->receiver_name);
+        $this->assertNotNull($inv->receiver_signed_at);
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($inv->receiver_signature_path);
+        $this->assertTrue(\App\Models\AuditLog::where('action', 'receiver_signed')->where('auditable_id', $inv->id)->exists());
+
+        // signs only once; the signature shows on the printed copy and the PDF
+        $this->post($signUrl, ['signature' => $png, 'name' => 'غيره'])->assertSessionHas('sign_error');
+        $this->assertSame('أحمد', $inv->fresh()->receiver_name);
+        $this->actingAs($this->accountant)->get(route('invoice.print', $inv))->assertOk()->assertSee('أحمد')->assertSee('data:image/png;base64,', false);
+        $this->assertStringStartsWith('%PDF', \App\Services\Documents\InvoiceExport::invoicePdf($inv->fresh(), 'ar'));
+    }
+
     public function test_last_sale_price_is_remembered_per_customer(): void
     {
         $item = $this->item(['sale_price' => '30']);
