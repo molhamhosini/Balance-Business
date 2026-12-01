@@ -45,14 +45,15 @@ h1{margin:0 0 3px;font-size:16pt}
 <table class="head"><tr>
   @if($logo)<td style="width:{{ $lw + 4 }}mm;vertical-align:middle"><img src="{{ $logo }}" width="{{ $lw }}mm" height="{{ $lh }}mm"></td>@endif
   <td style="vertical-align:middle">
-    <h1>{{ \App\Support\InvoiceText::name($c, $lang) }}</h1>
+    @php($coName = \App\Support\InvoiceText::name($c, $lang))
+    <h1 style="white-space:nowrap;{{ mb_strlen($coName) > 30 ? 'font-size:13pt' : '' }}">{{ $coName }}</h1>
     @if($c->address)<div class="muted">{{ $c->address }}</div>@endif
     @if($c->phone)<div class="muted">{{ $t['tel'] }}: {{ $c->phone }}</div>@endif
     @if($c->email)<div class="muted">{{ $c->email }}</div>@endif
     <div>{{ $t['trn'] }}: <b>{{ $c->trn ?: '—' }}</b></div>
   </td>
   <td style="width:4mm"></td>
-  <td style="width:42%">
+  <td style="width:36%">
     <table style="width:100%"><tr><td class="title">{{ \App\Support\InvoiceText::title($inv, $lang) }}</td></tr></table>
     <table class="doc">
       <tr><td class="muted">{{ $inv->isPurchaseOrder() ? $t['po_no'] : $t['no'] }}</td><td class="v">{{ $inv->display_number }}</td></tr>

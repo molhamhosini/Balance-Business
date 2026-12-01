@@ -18,9 +18,9 @@ html,body{margin:0;background:#e9edf1;color:var(--ink);font-family:{!! $lang ===
 .el{direction:ltr;unicode-bidi:isolate;display:inline-block;color:var(--muted);font-size:.9em}
 .n{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
-.co{display:flex;gap:12px;align-items:flex-start;max-width:58%}
+.co{display:flex;gap:12px;align-items:flex-start;flex:1;min-width:0}
 .co img{max-height:110px;max-width:210px;object-fit:contain}
-.co h1{margin:0 0 2px;font-size:19px}
+.co h1{margin:0 0 2px;font-size:19px;white-space:nowrap}
 .co .en{font-weight:bold;color:var(--muted);margin-bottom:2px}
 .co div{color:var(--muted)}
 .doc{min-width:72mm;border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -47,10 +47,10 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
 .bottom{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-top:14px}
 .notes{flex:1;color:var(--muted)}
 .notes .footer{white-space:pre-line;border:1px dashed var(--line);border-radius:8px;padding:8px 10px;color:var(--ink)}
-.totwrap{width:80mm}
+.totwrap{width:88mm}
 .words{margin-top:6px;padding:6px 10px;background:#f3f7f7;border-radius:6px;font-weight:bold;color:#0f5f58;font-size:13.5px}
 .totals{width:100%;border:1px solid var(--line);border-radius:8px;overflow:hidden;border-collapse:separate;border-spacing:0}
-.totals td{padding:7px 10px;border-bottom:1px solid var(--line)}
+.totals td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 .totals td:last-child{text-align:end;font-weight:bold}
 .totals tr:last-child td{border-bottom:0;background:var(--brand);color:#fff;font-size:16px}
 .totals tr:last-child .el,.doc .t .el{color:#e6f2f1}
