@@ -134,13 +134,13 @@ class Phase3Test extends AccountingTestCase
         $page = new \App\Filament\Admin\Pages\ItemSalesByCustomer;
         $page->from = '2026-11-01';
         $page->to = '2026-11-30';
-        $this->assertCount(3, $page->tables()[1]['rows']); // nothing chosen: all customers, all items
+        $this->assertCount(4, $page->tables()[1]['rows']); // nothing chosen: all customers, all items (+ total)
 
         $page->customer = (string) $c1->id;
-        $this->assertCount(2, $page->tables()[1]['rows']);
+        $this->assertCount(3, $page->tables()[1]['rows']);
         $page->item = (string) $a->id;
         $rows = $page->tables()[1]['rows'];
-        $this->assertCount(1, $rows);
+        $this->assertCount(2, $rows);
         $this->assertSame(40000, $rows[0]['cells'][8]);
 
         $page->customer = null; // item A for all customers
@@ -148,6 +148,31 @@ class Phase3Test extends AccountingTestCase
         $this->assertCount(3, $sum); // two customers + total
         $this->assertSame(['q' => 13000], end($sum)['cells'][3]);
         $this->assertSame(55000, end($sum)['cells'][6]);
+    }
+
+    public function test_item_movement_by_customer_chosen_columns(): void
+    {
+        $a = $this->item();
+        $this->doc('opening', [['item_id' => $a->id, 'quantity' => '100', 'unit_cost' => '20']], ['counter_account_id' => $this->acc('3111')]);
+        $c1 = $this->party('customer');
+        $this->sale($c1, [['item_id' => $a->id, 'quantity' => '10', 'unit_price' => '40', 'description' => 'ذبيحة كاملة']]);
+
+        \Filament\Facades\Filament::setTenant($this->company);
+        $page = new \App\Filament\Admin\Pages\ItemSalesByCustomer;
+        $page->from = '2026-11-01';
+        $page->to = '2026-11-30';
+        $page->cols = ['total', 'description', 'warehouse', 'net', 'vat', 'number']; // order follows the fixed layout
+        [$sum, $det] = $page->tables();
+        $this->assertSame([__('Number'), __('Description'), __('Warehouse'), __('Net amount'), __('VAT'), __('Total incl. VAT')], $det['headers']);
+        $cells = $det['rows'][0]['cells'];
+        $this->assertSame('ذبيحة كاملة', $cells[1]);
+        $this->assertNotSame('', $cells[2]);
+        $this->assertSame([40000, 2000, 42000], array_slice($cells, 3));
+        $this->assertSame([__('Total'), '', '', 40000, 2000, 42000], end($det['rows'])['cells']);
+        $this->assertSame([__('Net amount'), __('VAT'), __('Total incl. VAT')], array_slice($sum['headers'], 6));
+
+        $page->cols = []; // nothing chosen: default layout
+        $this->assertCount(9, $page->tables()[1]['headers']);
     }
 
     public function test_dashboard_party_balances_tabs(): void
