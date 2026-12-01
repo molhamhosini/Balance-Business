@@ -20,12 +20,15 @@ class JournalEntry extends Model
 
     protected $guarded = ['id'];
 
+    /** Set only inside PostingService::amendPosted(): lets a posted entry and its lines be rewritten. */
+    public static bool $amending = false;
+
     protected $casts = ['date' => 'date', 'posted_at' => 'datetime', 'total' => 'decimal:2'];
 
     protected static function booted(): void
     {
         static::updating(function (JournalEntry $e) {
-            if (($e->getOriginal('status') ?? 'draft') !== 'draft') {
+            if (! self::$amending && ($e->getOriginal('status') ?? 'draft') !== 'draft') {
                 $changed = array_diff(array_keys($e->getDirty()), self::MUTABLE_AFTER_POST);
                 if ($changed) {
                     throw new AccountingException(__('A posted entry cannot be modified. Reverse it instead.'));

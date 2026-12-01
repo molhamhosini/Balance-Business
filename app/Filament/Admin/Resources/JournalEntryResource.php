@@ -40,8 +40,15 @@ class JournalEntryResource extends Resource
 
     public static function isEditable(Model $record): bool
     {
-        return $record->isDraft() && ! $record->isAutomatic();
+        if ($record->isAutomatic()) {
+            return false;
+        }
+
+        return $record->isDraft()
+            || ($record->status === 'posted' && ! $record->reverses_id && ! $record->reversed_by_id && auth()->user()?->can(Perm::ENTRIES_POST));
     }
+
+    public static function canDelete(Model $record): bool { return static::allowed(static::$createPermission ?? null) && $record->isDraft() && ! $record->isAutomatic(); }
 
     public static function getEloquentQuery(): Builder
     {

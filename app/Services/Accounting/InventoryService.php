@@ -124,6 +124,20 @@ class InventoryService
         }
     }
 
+    /** Amending a posted document: take its moves back out of stock and remove them; new moves follow. */
+    public function removeMoves(Model $source): void
+    {
+        $moves = StockMove::where('source_type', $source->getMorphClass())->where('source_id', $source->getKey())->orderByDesc('id')->get();
+        foreach ($moves as $m) {
+            $item = Item::whereKey($m->item_id)->lockForUpdate()->firstOrFail();
+            $qty = self::milli($item->qty_on_hand) - self::milli($m->quantity);
+            $value = Money::toCents($item->stock_value) - Money::toCents($m->value);
+            $avg = $qty > 0 ? round($value * 10 / $qty, 6) : (float) $item->avg_cost;
+            $item->forceFill(['qty_on_hand' => self::qty($qty), 'stock_value' => Money::fromCents($value), 'avg_cost' => number_format($avg, 6, '.', '')])->save();
+            StockMove::whereKey($m->id)->delete(); // query delete: the model guard is for ordinary deletes
+        }
+    }
+
     // ---------- Stock documents ----------
 
     public function saveDocument(StockDocument $d, array $lines, User $user): StockDocument
