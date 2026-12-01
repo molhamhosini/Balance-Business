@@ -104,6 +104,17 @@ class InvoiceText
     }
 
     /** Arabic or English name of a company / party, falling back to the other one. */
+    /** A line that kept the item's Arabic name prints the item's English name on English copies. */
+    public static function lineDescription(object $line, string $lang): string
+    {
+        $item = $line->item ?? null;
+        if ($lang === 'en' && $item && $item->name_en && trim((string) $line->description) === trim((string) $item->name_ar)) {
+            return $item->name_en;
+        }
+
+        return (string) $line->description;
+    }
+
     public static function name(?object $model, string $lang): string
     {
         if (! $model) {

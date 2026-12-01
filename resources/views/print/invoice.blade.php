@@ -118,7 +118,7 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
       <div><span class="lbl">{{ $t['trn'] }}:</span> <b class="n">{{ $p?->trn ?: '—' }}</b></div>
     </div>
     <div class="box"><h3>{{ $t['details'] }}</h3>
-      <div><span class="lbl">{{ $t['branch'] }}:</span> {{ $inv->branch?->name }}</div>
+      <div><span class="lbl">{{ $t['branch'] }}:</span> {{ \App\Support\InvoiceText::name($inv->branch, $lang) }}</div>
       <div><span class="lbl">{{ $t['currency'] }}:</span> {{ $inv->currency ?: 'AED' }}</div>
       @if($inv->description)<div><span class="lbl">{{ $t['note'] }}:</span> {{ $inv->description }}</div>@endif
     </div>
@@ -131,7 +131,7 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
     </tr></thead>
     <tbody>
     @foreach ($inv->lines as $i => $l)
-      <tr><td class="c">{{ $i + 1 }}</td><td>{{ $l->description }}</td>
+      <tr><td class="c">{{ $i + 1 }}</td><td>{{ \App\Support\InvoiceText::lineDescription($l, $lang) }}</td>
         <td class="num"><span class="n">{{ $num($l->quantity) }}</span> {{ $l->unit }}</td>
         <td class="num"><span class="n">{{ $num($l->unit_price) }}</span></td>
         <td class="num"><span class="n">{{ $m($l->net) }}</span></td>

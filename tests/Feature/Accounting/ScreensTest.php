@@ -173,6 +173,8 @@ class ScreensTest extends AccountingTestCase
         }
         $en = $this->get(route('invoice.print', [$inv, 'lang' => 'en']))->assertOk()->assertSee('dir="ltr"', false)->assertSee('Tax Invoice')->assertSee('Bill to')->assertSee('Two hundred ten UAE dirhams');
         $this->assertStringNotContainsString('العميل', $en->getContent(), 'English print has no Arabic labels');
+        $inv->branch->update(['name_en' => 'Main Branch']);
+        $this->get(route('invoice.print', [$inv, 'lang' => 'en']))->assertSee('Main Branch')->assertDontSee($inv->branch->name_ar);
         $ar = $this->get(route('invoice.print', $inv))->assertOk()->assertSee('dir="rtl"', false)->assertSee('فاتورة ضريبية');
         $this->assertStringNotContainsString('Bill to', $ar->getContent(), 'Arabic print has no English labels');
         $sharing = app(\App\Services\Accounting\InvoiceSharing::class);

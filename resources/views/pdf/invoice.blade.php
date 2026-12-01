@@ -77,7 +77,7 @@ h1{margin:0 0 3px;font-size:16pt}
     <div>{{ $t['trn'] }}: <b>{{ $p?->trn ?: '—' }}</b></div></td>
   <td style="width:2%;border:0"></td>
   <td class="box" style="width:48%"><div class="bh">{{ $t['details'] }}</div>
-    <div>{{ $t['branch'] }}: {{ $inv->branch?->name }}</div>
+    <div>{{ $t['branch'] }}: {{ \App\Support\InvoiceText::name($inv->branch, $lang) }}</div>
     <div>{{ $t['currency'] }}: {{ $inv->currency ?: 'AED' }}</div>
     @if($inv->description)<div>{{ $t['note'] }}: {{ $inv->description }}</div>@endif</td>
 </tr></table>
@@ -85,7 +85,7 @@ h1{margin:0 0 3px;font-size:16pt}
   <thead><tr><th>#</th><th>{{ $t['description'] }}</th><th class="n">{{ $t['qty'] }}</th><th class="n">{{ $t['unit_price'] }}</th><th class="n">{{ $t['net'] }}</th><th class="n">{{ $t['rate'] }}</th><th class="n">{{ $t['vat'] }}</th><th class="n">{{ $t['line_total'] }}</th></tr></thead>
   <tbody>
   @foreach ($inv->lines as $i => $l)
-    <tr><td>{{ $i + 1 }}</td><td>{{ $l->description }}</td><td class="n">{{ $num($l->quantity) }} {{ $l->unit }}</td>
+    <tr><td>{{ $i + 1 }}</td><td>{{ \App\Support\InvoiceText::lineDescription($l, $lang) }}</td><td class="n">{{ $num($l->quantity) }} {{ $l->unit }}</td>
       <td class="n">{{ $num($l->unit_price) }}</td><td class="n">{{ $m($l->net) }}</td>
       <td class="n">{{ $l->taxCode ? ($l->taxCode->type === 'standard' || $l->taxCode->type === 'reverse_charge' ? $num($l->taxCode->rate).'%' : $l->taxCode->code) : '—' }}</td>
       <td class="n">{{ $m($l->tax) }}</td><td class="n"><b>{{ $m($l->total) }}</b></td></tr>

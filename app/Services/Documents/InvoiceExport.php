@@ -31,7 +31,7 @@ class InvoiceExport
     public static function invoicePdf(Invoice $inv, string $lang = 'ar'): string
     {
         $lang = \App\Support\InvoiceText::lang($lang);
-        $inv->loadMissing(['company', 'branch', 'party', 'lines.taxCode', 'original']);
+        $inv->loadMissing(['company', 'branch', 'party', 'lines.taxCode', 'lines.item', 'original']);
         $mpdf = static::mpdf('A4', $lang === 'en' ? 'ltr' : 'rtl');
         $mpdf->SetTitle($inv->display_number);
         $mpdf->WriteHTML(view('pdf.invoice', ['inv' => $inv, 'lang' => $lang, 'logo' => static::logoFile($inv->company)])->render());
