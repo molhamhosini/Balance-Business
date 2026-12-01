@@ -18,9 +18,10 @@ html,body{margin:0;background:#e9edf1;color:var(--ink);font-family:{!! $lang ===
 .el{direction:ltr;unicode-bidi:isolate;display:inline-block;color:var(--muted);font-size:.9em}
 .n{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
-.co{display:flex;gap:12px;align-items:flex-start;flex:1;min-width:0}
+.co{display:flex;gap:12px;align-items:center;flex:1;min-width:0;padding-top:14px}
+.co > div{min-width:0;flex:1}
 .co img{max-height:120px;max-width:240px;object-fit:contain}
-.co h1{margin:0 0 2px;font-size:19px;white-space:nowrap}
+.co h1{margin:0 0 2px;font-size:19px;white-space:nowrap;overflow:hidden}
 .co .en{font-weight:bold;color:var(--muted);margin-bottom:2px}
 .co div{color:var(--muted)}
 .doc{min-width:60mm;flex-shrink:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -80,7 +81,7 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
       @if($c->logo_path)<img src="{{ \App\Support\LogoTrim::url($c->logo_path) }}" alt="">@endif
       <div>
         @php($coName = \App\Support\InvoiceText::name($c, $lang))
-        <h1 @if(mb_strlen($coName) > 28) style="font-size:16.5px" @endif>{{ $coName }}</h1>
+        <h1 class="fit">{{ $coName }}</h1>
         @if($c->address)<div>{{ $c->address }}</div>@endif
         @if($c->phone)<div>{{ $t['tel'] }}: <span class="n">{{ $c->phone }}</span></div>@endif
         @if($c->email)<div><span class="n">{{ $c->email }}</span></div>@endif
@@ -159,4 +160,9 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
   <div class="spacer"></div>
   <div class="foot"><span>{{ \App\Support\InvoiceText::name($c, $lang) }}@if($c->trn) · {{ $t['trn'] }} <span class="n">{{ $c->trn }}</span>@endif</span><span>{{ \App\Support\InvoiceText::printedBy($lang) }}</span></div>
 </div>
+<script>
+// shrink the company name until it fits on one line (long names, narrow pages)
+function fitNames(){document.querySelectorAll('h1.fit').forEach(function(h){h.style.fontSize='';var s=parseFloat(getComputedStyle(h).fontSize);while(h.scrollWidth>h.clientWidth+1&&s>11){s-=0.5;h.style.fontSize=s+'px';}});}
+fitNames();window.addEventListener('resize',fitNames);window.addEventListener('beforeprint',fitNames);
+</script>
 </body></html>
