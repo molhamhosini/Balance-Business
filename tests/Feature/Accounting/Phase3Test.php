@@ -3,6 +3,7 @@
 namespace Tests\Feature\Accounting;
 
 use App\Exceptions\AccountingException;
+use App\Models\Voucher;
 use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\ExchangeRate;
@@ -356,6 +357,42 @@ class Phase3Test extends AccountingTestCase
         $t2 = $b->saveTransfer(new Transfer(['company_id' => $this->company->id, 'branch_id' => $this->branchId(), 'date' => '2026-11-05', 'from_account_id' => $this->acc('1114'), 'to_account_id' => $this->acc('1121'), 'amount' => '999999']), $this->entry);
         $this->expectException(AccountingException::class);
         $b->postTransfer($t2, $this->accountant);
+    }
+
+    public function test_duplicate_cheque_number_is_rejected(): void
+    {
+        $c = $this->party('customer');
+        $base = ['type' => 'receipt', 'cash_account_id' => $this->acc('1121'), 'party_id' => $c->id, 'amount' => '100', 'payment_method' => 'cheque'];
+        $first = $this->voucher($base + ['cheque_number' => '5001']);
+        try {
+            $this->voucher($base + ['cheque_number' => ' 5001 ']);
+            $this->fail('duplicate received cheque accepted');
+        } catch (AccountingException $e) {
+            $this->assertStringContainsString('5001', $e->getMessage());
+        }
+        // an issued cheque with the same number is another cheque book
+        $this->assertTrue($this->voucher(['type' => 'payment', 'cash_account_id' => $this->acc('1121'), 'counter_account_id' => $this->acc('6220'), 'amount' => '50', 'payment_method' => 'cheque', 'cheque_number' => '5001'])->exists);
+        // saving the same voucher again is not a duplicate of itself
+        $this->assertTrue($this->vouchers()->saveDraft($first->fresh(), $this->entry)->exists);
+    }
+
+    public function test_new_cheque_from_the_cheque_register_stays_on_the_page(): void
+    {
+        $this->postedOpening();
+        $c = $this->party('customer');
+        $this->actingAs($this->chief);
+        \Filament\Facades\Filament::setTenant($this->company);
+        $data = ['cash_account_id' => $this->acc('1121'), 'party_id' => $c->id, 'amount' => '250', 'cheque_number' => '7001', 'cheque_due_date' => '2026-12-15'];
+        \Livewire\Livewire::test(\App\Filament\Admin\Resources\ChequeResource\Pages\ListCheques::class)
+            ->callAction('newReceived', $data + ['date' => '2026-11-12'])
+            ->assertHasNoActionErrors()->assertNoRedirect();
+        $v = Voucher::where('cheque_number', '7001')->sole();
+        $this->assertSame(['receipt', 'cheque', 'posted', 'in_box'], [$v->type, $v->payment_method, $v->status, $v->cheque_status]);
+
+        \Livewire\Livewire::test(\App\Filament\Admin\Resources\ChequeResource\Pages\ListCheques::class)
+            ->callAction('newReceived', $data + ['date' => '2026-11-12'])
+            ->assertHasActionErrors(['cheque_number']);
+        $this->assertSame(1, Voucher::where('cheque_number', '7001')->count());
     }
 
     public function test_cheque_received_deposited_then_returned_reopens_invoice(): void

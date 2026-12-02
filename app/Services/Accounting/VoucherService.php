@@ -129,8 +129,27 @@ class VoucherService
         $v->delete();
     }
 
+    /** Another live voucher of the same company and direction that already uses this cheque number. */
+    public static function duplicateCheque(int $companyId, string $type, ?string $number, ?int $exceptId = null): ?Voucher
+    {
+        $number = trim((string) $number);
+        if ($number === '') {
+            return null;
+        }
+
+        return Voucher::where('company_id', $companyId)->where('type', $type)->where('payment_method', 'cheque')
+            ->where('cheque_number', $number)->where('status', '!=', 'cancelled')
+            ->when($exceptId, fn ($q) => $q->whereKeyNot($exceptId))->first();
+    }
+
     private function validateShape(Voucher $v): void
     {
+        if ($v->payment_method === 'cheque') {
+            $v->cheque_number = trim((string) $v->cheque_number);
+            if ($dup = static::duplicateCheque($v->company_id, $v->type, $v->cheque_number, $v->exists ? $v->id : null)) {
+                throw new AccountingException(__('Cheque number :n already exists (:d).', ['n' => $v->cheque_number, 'd' => $dup->display_number]));
+            }
+        }
         if (Money::toCents($v->amount) <= 0) {
             throw new AccountingException(__('Amount must be greater than zero.'));
         }
