@@ -63,8 +63,11 @@ class ImportBankStatement extends CreateRecord
         } catch (AccountingException $e) {
             Notification::make()->danger()->title(__('Rejected'))->body($e->getMessage())->persistent()->send();
             throw new Halt;
-        } catch (\PhpOffice\PhpSpreadsheet\Exception $e) {
-            Notification::make()->danger()->title(__('Rejected'))->body(__('The file could not be read.'))->send();
+        } catch (Halt $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e); // keep the cause in the log, show a clear message instead of a server error
+            Notification::make()->danger()->title(__('Rejected'))->body(__('The file could not be read.').' '.$e->getMessage())->persistent()->send();
             throw new Halt;
         }
     }
