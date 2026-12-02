@@ -972,5 +972,14 @@
     "Cheque number :n already exists (:d).": "رقم الشيك :n موجود مسبقاً (:d).",
     "Cheque saved and posted: :n": "تم حفظ الشيك وترحيله: :n",
     "Cheque saved as draft. Post it from the vouchers page to list it here.": "تم حفظ الشيك كمسودة. رحّله من صفحة السندات ليظهر هنا.",
-    "Post now": "ترحيل مباشرة"
+    "Post now": "ترحيل مباشرة",
+    "Chat": "المحادثة",
+    "Everyone": "الجميع",
+    "New conversation": "محادثة جديدة",
+    "Earlier messages": "رسائل أقدم",
+    "Seen": "تمت القراءة",
+    "No messages yet. Say hello!": "لا توجد رسائل بعد. ابدأ المحادثة!",
+    "Attach a file": "إرفاق ملف",
+    "Write a message…": "اكتب رسالة…",
+    "Uploading…": "جارٍ الرفع…"
 }

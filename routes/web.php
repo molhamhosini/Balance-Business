@@ -55,6 +55,14 @@ Route::get('/rp/{file}', function (string $file) {
 })->middleware(['web', 'signed'])->name('report.print');
 
 Route::middleware(['web', 'auth'])->group(function () {
+    Route::get('/chat/file/{message}', function (\App\Models\ChatMessage $message) {
+        abort_unless($message->file_path && app(\App\Services\Chat\ChatService::class)->canAccess(auth()->user(), $message->conversation), 403);
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($disk->exists($message->file_path), 404);
+
+        return $message->isImage() ? $disk->response($message->file_path, $message->file_name) : $disk->download($message->file_path, $message->file_name);
+    })->name('chat.file');
+
     Route::get('/invoices/{invoice}/print', function (\App\Models\Invoice $invoice) {
         abort_unless(auth()->user()->canAccessTenant($invoice->company) && auth()->user()->can(\App\Support\Perm::INVOICES_VIEW), 403);
 
