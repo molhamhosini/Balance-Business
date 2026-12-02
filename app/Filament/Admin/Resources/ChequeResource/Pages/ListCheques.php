@@ -2,9 +2,20 @@
 
 namespace App\Filament\Admin\Resources\ChequeResource\Pages;
 
+use App\Exceptions\AccountingException;
 use App\Filament\Admin\Resources\ChequeResource;
+use App\Filament\Admin\Resources\VoucherResource;
+use App\Filament\Admin\Support\Options;
+use App\Models\Voucher;
+use App\Services\Accounting\VoucherService;
+use App\Support\Perm;
+use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
+use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Components\Tab;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Builder;
 
 class ListCheques extends ListRecords
@@ -13,14 +24,36 @@ class ListCheques extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        $can = \App\Filament\Admin\Resources\VoucherResource::canCreate();
+        return [static::newChequeAction('receipt'), static::newChequeAction('payment')];
+    }
 
-        return [
-            \Filament\Actions\Action::make('newReceived')->label(__('New received cheque'))->icon('heroicon-o-arrow-down-tray')->color('success')->visible($can)
-                ->url(\App\Filament\Admin\Resources\VoucherResource::getUrl('create', ['type' => 'receipt', 'method' => 'cheque'])),
-            \Filament\Actions\Action::make('newIssued')->label(__('New issued cheque'))->icon('heroicon-o-arrow-up-tray')->color('warning')->visible($can)
-                ->url(\App\Filament\Admin\Resources\VoucherResource::getUrl('create', ['type' => 'payment', 'method' => 'cheque'])),
-        ];
+    /** New received / issued cheque in a window on this page: saves the voucher (and posts it when allowed) and stays on the cheque register. */
+    public static function newChequeAction(string $type): CreateAction
+    {
+        $receipt = $type === 'receipt';
+
+        return CreateAction::make($receipt ? 'newReceived' : 'newIssued')
+            ->label($receipt ? __('New received cheque') : __('New issued cheque'))
+            ->modalHeading($receipt ? __('New received cheque') : __('New issued cheque'))
+            ->icon($receipt ? 'heroicon-o-arrow-down-tray' : 'heroicon-o-arrow-up-tray')->color($receipt ? 'success' : 'warning')
+            ->authorize(fn () => VoucherResource::canCreate())
+            ->model(Voucher::class)->modalWidth('7xl')
+            ->form(fn (Form $form) => VoucherResource::form($form))
+            ->fillForm(fn () => ['type' => $type, 'payment_method' => 'cheque', 'branch_id' => array_key_first(Options::branches()), 'date' => now()->toDateString(), 'post_now' => auth()->user()->can(Perm::VOUCHERS_POST)])
+            ->mutateFormDataUsing(fn (array $data) => ['type' => $type, 'payment_method' => 'cheque'] + $data)
+            ->using(function (array $data) {
+                $post = (bool) ($data['post_now'] ?? false) && auth()->user()->can(Perm::VOUCHERS_POST);
+                unset($data['post_now']);
+                try {
+                    $v = app(VoucherService::class)->saveDraft(new Voucher($data + ['company_id' => Filament::getTenant()->id]), auth()->user());
+
+                    return $post ? app(VoucherService::class)->post($v, auth()->user()) : $v;
+                } catch (AccountingException $e) {
+                    Notification::make()->danger()->title(__('Rejected'))->body($e->getMessage())->send();
+                    throw new Halt;
+                }
+            })
+            ->successNotificationTitle(fn (Voucher $record) => $record->status === 'posted' ? __('Cheque saved and posted: :n', ['n' => $record->display_number]) : __('Cheque saved as draft. Post it from the vouchers page to list it here.'));
     }
 
     public function getTabs(): array

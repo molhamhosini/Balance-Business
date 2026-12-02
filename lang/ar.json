@@ -968,5 +968,9 @@
     "Invoice description": "بيان الفاتورة",
     "Total incl. VAT": "الإجمالي مع الضريبة",
     "Columns": "الأعمدة",
-    "The chosen columns are used on screen, in print, export and send.": "الأعمدة المختارة تظهر في الشاشة والطباعة والتصدير والإرسال."
+    "The chosen columns are used on screen, in print, export and send.": "الأعمدة المختارة تظهر في الشاشة والطباعة والتصدير والإرسال.",
+    "Cheque number :n already exists (:d).": "رقم الشيك :n موجود مسبقاً (:d).",
+    "Cheque saved and posted: :n": "تم حفظ الشيك وترحيله: :n",
+    "Cheque saved as draft. Post it from the vouchers page to list it here.": "تم حفظ الشيك كمسودة. رحّله من صفحة السندات ليظهر هنا.",
+    "Post now": "ترحيل مباشرة"
 }

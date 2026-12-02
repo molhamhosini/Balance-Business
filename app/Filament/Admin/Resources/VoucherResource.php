@@ -57,7 +57,7 @@ class VoucherResource extends Resource
                     ->options(fn () => collect(Voucher::TYPES)->map(fn ($l) => __($l))->all())
                     ->colors(['receipt' => 'success', 'payment' => 'danger'])
                     ->icons(['receipt' => 'heroicon-o-arrow-down-tray', 'payment' => 'heroicon-o-arrow-up-tray'])
-                    ->default(fn () => request('type', 'receipt'))->live()
+                    ->default(fn () => request('type', 'receipt'))->live()->hidden(fn ($livewire) => $livewire instanceof \App\Filament\Admin\Resources\ChequeResource\Pages\ListCheques)
                     ->afterStateUpdated(function (Forms\Set $set) {
                         $set('settle_invoice_ids', []);
                         $set('planned_allocations', []);
@@ -112,12 +112,19 @@ class VoucherResource extends Resource
                 ]),
             Forms\Components\Section::make(__('Amount'))->columns(4)->schema([
                 Forms\Components\TextInput::make('amount')->label(__('Amount'))->numeric()->minValue(0.01)->required(),
-                Forms\Components\Select::make('payment_method')->label(__('Payment method'))->options(fn () => collect(Voucher::METHODS)->map(fn ($l) => __($l))->all())->default(fn () => array_key_exists((string) request('method'), Voucher::METHODS) ? request('method') : 'cash')->live()->required(),
-                Forms\Components\TextInput::make('cheque_number')->label(__('Cheque number'))->visible(fn (Get $get) => $get('payment_method') === 'cheque')->required(fn (Get $get) => $get('payment_method') === 'cheque'),
+                Forms\Components\Select::make('payment_method')->label(__('Payment method'))->options(fn () => collect(Voucher::METHODS)->map(fn ($l) => __($l))->all())->default(fn () => array_key_exists((string) request('method'), Voucher::METHODS) ? request('method') : 'cash')->live()->required()->hidden(fn ($livewire) => $livewire instanceof \App\Filament\Admin\Resources\ChequeResource\Pages\ListCheques),
+                Forms\Components\TextInput::make('cheque_number')->label(__('Cheque number'))->visible(fn (Get $get) => $get('payment_method') === 'cheque')->required(fn (Get $get) => $get('payment_method') === 'cheque')
+                    ->rule(fn (Get $get, ?Voucher $record) => function (string $attribute, $value, \Closure $fail) use ($get, $record) {
+                        if ($get('payment_method') === 'cheque' && ($dup = VoucherService::duplicateCheque(Options::companyId(), (string) $get('type'), $value, $record?->id))) {
+                            $fail(__('Cheque number :n already exists (:d).', ['n' => trim((string) $value), 'd' => $dup->display_number]));
+                        }
+                    }),
                 Forms\Components\TextInput::make('cheque_bank')->label(__('Drawn on bank'))->visible(fn (Get $get) => $get('payment_method') === 'cheque'),
                 Forms\Components\DatePicker::make('cheque_due_date')->label(__('Cheque due date'))->visible(fn (Get $get) => $get('payment_method') === 'cheque'),
                 Forms\Components\Select::make('cost_center_id')->label(__('Cost center'))->options(fn () => Options::costCenters())->searchable(),
                 Forms\Components\TextInput::make('description')->label(__('Description'))->columnSpan(3),
+                Forms\Components\Toggle::make('post_now')->label(__('Post now'))->inline(false)
+                    ->visible(fn ($livewire) => $livewire instanceof \App\Filament\Admin\Resources\ChequeResource\Pages\ListCheques && auth()->user()->can(Perm::VOUCHERS_POST)),
             ]),
         ]);
     }
