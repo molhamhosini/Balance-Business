@@ -628,4 +628,31 @@ class Phase3Test extends AccountingTestCase
         $this->assertSame(0, $r['created']);
         $this->assertCount(1, $r['errors']);
     }
+
+    public function test_notes_on_an_invoice_with_mentions(): void
+    {
+        $inv = $this->sale($this->party('customer'), [['account_id' => $this->acc('4111'), 'description' => 'x', 'quantity' => 1, 'unit_price' => '100']]);
+        $this->accountant->update(['name' => 'سامر الحلبي']);
+        $this->entry->update(['name' => 'سامر']);
+        $chat = app(\App\Services\Chat\ChatService::class);
+        $note = $chat->addNote($this->chief, $inv, 'العميل طلب تأجيل الدفع @سامر الحلبي راجعها', null, 'http://x/inv');
+        $this->assertSame([$this->accountant->id], $note->mentions()->pluck('user_id')->all(), 'longest name wins, the shorter one is not notified');
+        $this->assertSame(1, $chat->unreadTotal($this->accountant->fresh(), $this->company));
+        $this->assertSame(0, $chat->unreadTotal($this->entry->fresh(), $this->company));
+
+        // the invoice page shows notes and the audit trail; opening it clears the mention
+        $this->actingAs($this->accountant);
+        \Filament\Facades\Filament::setTenant($this->company);
+        \Livewire\Livewire::test(\App\Livewire\RecordChatter::class, ['type' => \App\Models\Invoice::class, 'recordId' => $inv->id])
+            ->assertSee('العميل طلب تأجيل الدفع')->assertSee(__(\App\Models\AuditLog::ACTIONS['posted']))
+            ->set('body', 'تمام @'.$this->chief->name)->call('send');
+        $this->assertSame(0, $chat->unreadTotal($this->accountant->fresh(), $this->company));
+        $this->assertSame(1, $chat->unreadMentions($this->chief, $this->company)->count());
+        $this->get(\App\Filament\Admin\Resources\SalesInvoiceResource::getUrl('view', ['record' => $inv, 'tenant' => $this->company]))->assertOk()->assertSee('العميل طلب تأجيل الدفع');
+
+        // users of another company cannot write on it
+        $outsider = \App\Models\User::factory()->create();
+        $this->assertNull($chat->notable($outsider, \App\Models\Invoice::class, $inv->id));
+        $this->assertNull($chat->notable($this->chief, \App\Models\User::class, $this->chief->id), 'only documents');
+    }
 }

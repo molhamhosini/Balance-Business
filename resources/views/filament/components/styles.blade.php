@@ -63,4 +63,41 @@
 .fi-header .fi-ac{flex-wrap:wrap}
 .fi-header > .shrink-0{flex-shrink:1;min-width:0;max-width:100%}
 .fi-breadcrumbs li{white-space:nowrap}
+.bb-chat{display:flex;gap:1rem;height:calc(100vh - 13rem);min-height:26rem}
+.bb-chat-list{width:16rem;flex-shrink:0;overflow-y:auto;background:#fff;border-radius:.75rem;box-shadow:0 1px 2px rgba(0,0,0,.06);padding:.5rem;border:1px solid rgb(var(--gray-200))}
+.bb-chat-conv{display:flex;align-items:center;gap:.5rem;width:100%;padding:.6rem .7rem;border-radius:.5rem;text-align:start;font-size:.9rem;color:rgb(var(--gray-800))}
+.bb-chat-conv:hover{background:rgb(var(--gray-50))}
+.bb-chat-conv.active{background:rgb(var(--primary-50));color:rgb(var(--primary-700));font-weight:600}
+.bb-chat-conv.muted{color:rgb(var(--gray-500))}
+.bb-chat-badge{margin-inline-start:auto;background:rgb(var(--danger-600));color:#fff;border-radius:999px;font-size:.7rem;padding:0 .45rem;line-height:1.3rem;min-width:1.3rem;text-align:center}
+.bb-chat-sep{font-size:.75rem;color:rgb(var(--gray-500));padding:.75rem .7rem .25rem}
+.bb-chat-main{flex:1;display:flex;flex-direction:column;min-width:0;background:#fff;border-radius:.75rem;border:1px solid rgb(var(--gray-200));overflow:hidden}
+.bb-chat-head{padding:.8rem 1rem;font-weight:700;border-bottom:1px solid rgb(var(--gray-200))}
+.bb-chat-msgs{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.5rem;background:rgb(var(--gray-50))}
+.bb-chat-row{display:flex;justify-content:flex-start}
+.bb-chat-row.mine{justify-content:flex-end}
+.bb-chat-bubble{max-width:70%;background:#fff;border:1px solid rgb(var(--gray-200));border-radius:.9rem;padding:.5rem .8rem}
+.bb-chat-row.mine .bb-chat-bubble{background:rgb(var(--primary-50));border-color:rgb(var(--primary-200))}
+.bb-chat-author{font-size:.75rem;font-weight:700;color:rgb(var(--primary-700));margin-bottom:.15rem}
+.bb-chat-text{white-space:normal;word-break:break-word;font-size:.95rem}
+.bb-chat-link{color:rgb(var(--primary-600));text-decoration:underline;word-break:break-all}
+.bb-chat-img{max-width:16rem;max-height:14rem;border-radius:.5rem;margin-top:.3rem}
+.bb-chat-file{display:inline-flex;align-items:center;gap:.3rem;color:rgb(var(--primary-700));font-size:.85rem;margin-top:.3rem}
+.bb-chat-time{font-size:.68rem;color:rgb(var(--gray-500));margin-top:.2rem;text-align:end}
+.bb-chat-form{display:flex;align-items:flex-start;gap:.5rem;padding:.6rem;border-top:1px solid rgb(var(--gray-200))}
+.bb-chat-attach{cursor:pointer;padding:.55rem;color:rgb(var(--gray-500))}
+.bb-chat-input{width:100%;resize:none;border:1px solid rgb(var(--gray-300));border-radius:.5rem;padding:.5rem .7rem;font-size:.95rem;min-height:2.5rem;max-height:8rem}
+.bb-chat-top{position:relative;display:inline-flex;padding:.4rem;color:rgb(var(--gray-500))}
+.bb-chat-top .bb-chat-badge{position:absolute;top:-.1rem;inset-inline-end:-.2rem;font-size:.62rem;line-height:1.05rem;min-width:1.05rem;padding:0 .25rem}
+@media (max-width: 768px){.bb-chat{flex-direction:column;height:auto}.bb-chat-list{width:100%;max-height:12rem}.bb-chat-main{height:70vh}.bb-chat-bubble{max-width:88%}}
+.dark .bb-chat-list,.dark .bb-chat-main,.dark .bb-chat-bubble{background:rgb(var(--gray-900));border-color:rgb(var(--gray-700))}
+.dark .bb-chat-msgs{background:rgb(var(--gray-950))}
+.bb-chatter .av.sys{background:rgb(var(--gray-100));color:rgb(var(--gray-600))}
+.bb-chatter .msg.note .bb-note{background:rgb(var(--primary-50));border:1px solid rgb(var(--primary-100));border-radius:.6rem;padding:.4rem .7rem}
+.bb-note-form{display:flex;align-items:flex-start;gap:.5rem;margin-bottom:.4rem}
+.bb-mention{color:rgb(var(--primary-700));font-weight:600}
+.bb-mention-list{position:absolute;z-index:20;inset-inline-start:0;top:100%;background:#fff;border:1px solid rgb(var(--gray-200));border-radius:.5rem;box-shadow:0 4px 12px rgba(0,0,0,.08);min-width:12rem;padding:.25rem}
+.bb-mention-list button{display:block;width:100%;text-align:start;padding:.35rem .6rem;border-radius:.35rem;font-size:.9rem}
+.bb-mention-list button:hover{background:rgb(var(--primary-50))}
+.bb-chat-mentions{border-bottom:1px solid rgb(var(--gray-200));margin-bottom:.4rem;padding-bottom:.4rem}
 </style>
