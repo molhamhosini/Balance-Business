@@ -380,6 +380,14 @@ class Phase3Test extends AccountingTestCase
         $this->assertSame(0, ($sums[$this->acc('1119')]['d'] ?? 0) - ($sums[$this->acc('1119')]['c'] ?? 0));
     }
 
+    public function test_bank_statement_file_with_bank_formatting(): void
+    {
+        $csv = tempnam(sys_get_temp_dir(), 'st').'.csv';
+        file_put_contents($csv, "Account statement,,,,\nValue Date,Narration,Cheque No,Withdrawal,Deposit\nOpening Balance,,,,\"AED 10,000.00\"\n02/11/2026 10:15,Transfer in,,,\"AED 1,250.50\"\n٠٣/١١/٢٠٢٦,Fee,,(20.00),\n04-Nov-2026,Cheque,77,\"300.00 DR\",\nTotal,,,320.00,1250.50\n");
+        $rows = app(BankingService::class)->readStatementFile($csv);
+        $this->assertSame([['2026-11-02', '1250.50'], ['2026-11-03', '-20.00'], ['2026-11-04', '-300.00']], array_map(fn ($r) => [$r['date'], $r['amount']], $rows));
+    }
+
     public function test_bank_reconciliation_import_and_auto_match(): void
     {
         $this->postedOpening(); // bank 50,000 on 2026-11-01

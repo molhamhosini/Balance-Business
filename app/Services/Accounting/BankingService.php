@@ -172,9 +172,12 @@ class BankingService
             if ($rawDate === null || $rawDate === '') {
                 continue;
             }
-            $date = is_numeric($rawDate) ? Carbon::instance(\PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float) $rawDate)) : $this->parseDate((string) $rawDate);
-            $num = fn ($i) => $i === false ? 0 : Money::toCents(str_replace([',', ' '], '', (string) ($r[$i] ?? '0')) ?: '0');
-            $amount = $header['amount'] !== false ? $num($header['amount']) : $num($header['credit']) - $num($header['debit']);
+            $date = $this->cellDate($rawDate);
+            if (! $date) {
+                continue; // opening / closing balance or total rows have no real date
+            }
+            $num = fn ($i) => $i === false ? 0 : $this->cellCents($r[$i] ?? null);
+            $amount = $header['amount'] !== false ? $num($header['amount']) : abs($num($header['credit'])) - abs($num($header['debit']));
             if ($amount === 0) {
                 continue;
             }
@@ -190,6 +193,52 @@ class BankingService
         }
 
         return $rows;
+    }
+
+    /** A statement cell as a date, or null when it is not one (titles, "Opening balance", totals). */
+    private function cellDate(mixed $v): ?Carbon
+    {
+        if ($v instanceof \DateTimeInterface) {
+            return Carbon::instance($v);
+        }
+        if (is_numeric($v)) {
+            return (float) $v > 0 && (float) $v < 2958466 ? Carbon::instance(\PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float) $v)) : null;
+        }
+        $s = $this->westernDigits(trim((string) $v));
+        if ($s === '' || ! preg_match('/\d/', $s)) {
+            return null;
+        }
+        try {
+            $d = $this->parseDate(preg_replace('/\s+\d{1,2}:\d{2}(:\d{2})?(\s*[AP]M)?$/i', '', $s));
+
+            return $d->year >= 1990 && $d->year <= 2100 ? $d : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** A statement amount cell in fils: accepts "1,234.50", "AED 1,234.50", "(20.00)", "20.00-", "20.00 DR", Arabic digits. */
+    private function cellCents(mixed $v): int
+    {
+        if ($v === null || $v === '') {
+            return 0;
+        }
+        if (is_int($v) || is_float($v)) {
+            return Money::toCents(round((float) $v, 3));
+        }
+        $s = $this->westernDigits(trim((string) $v));
+        $neg = (bool) preg_match('/^\(.*\)$|-\s*$|^\s*-|\bDR\b|مدين/iu', $s);
+        $s = preg_replace('/[^\d.]/', '', str_replace('٫', '.', $s));
+        if ($s === '' || ! preg_match('/^\d*(\.\d*)?$/', $s)) {
+            return 0;
+        }
+
+        return ($neg ? -1 : 1) * Money::toCents($s);
+    }
+
+    private function westernDigits(string $s): string
+    {
+        return strtr($s, ['٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9', '٬' => ',', "\u{00A0}" => ' ']);
     }
 
     private function parseDate(string $s): Carbon
