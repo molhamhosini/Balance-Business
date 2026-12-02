@@ -66,6 +66,13 @@ class Chat extends Page
         $this->open($this->chat()->direct(auth()->user(), User::findOrFail($userId))->id);
     }
 
+    public function openMention(int $id): void
+    {
+        $m = \App\Models\RecordNoteMention::with('note')->where('user_id', auth()->id())->findOrFail($id);
+        $m->update(['read_at' => now()]);
+        $this->redirect($m->note->url ?: static::getUrl(), navigate: true);
+    }
+
     public function loadMore(): void { $this->limit += 60; }
 
     public function send(): void
@@ -107,7 +114,7 @@ class Chat extends Page
         $withChat = $list->where('type', 'direct')->map(fn ($x) => $x->other($me)?->id)->filter()->all();
 
         return [
-            'me' => $me, 'list' => $list, 'unread' => $this->chat()->unread($me, $list), 'current' => $c,
+            'me' => $me, 'list' => $list, 'mentions' => $this->chat()->unreadMentions($me, \App\Models\Company::find($this->companyId)), 'unread' => $this->chat()->unread($me, $list), 'current' => $c,
             'messages' => $messages, 'more' => $more, 'otherRead' => $otherRead,
             'people' => $this->chat()->colleagues($me)->reject(fn ($u) => in_array($u->id, $withChat, true)),
         ];
