@@ -92,4 +92,12 @@
 @media (max-width: 768px){.bb-chat{flex-direction:column;height:auto}.bb-chat-list{width:100%;max-height:12rem}.bb-chat-main{height:70vh}.bb-chat-bubble{max-width:88%}}
 .dark .bb-chat-list,.dark .bb-chat-main,.dark .bb-chat-bubble{background:rgb(var(--gray-900));border-color:rgb(var(--gray-700))}
 .dark .bb-chat-msgs{background:rgb(var(--gray-950))}
+.bb-chatter .av.sys{background:rgb(var(--gray-100));color:rgb(var(--gray-600))}
+.bb-chatter .msg.note .bb-note{background:rgb(var(--primary-50));border:1px solid rgb(var(--primary-100));border-radius:.6rem;padding:.4rem .7rem}
+.bb-note-form{display:flex;align-items:flex-start;gap:.5rem;margin-bottom:.4rem}
+.bb-mention{color:rgb(var(--primary-700));font-weight:600}
+.bb-mention-list{position:absolute;z-index:20;inset-inline-start:0;top:100%;background:#fff;border:1px solid rgb(var(--gray-200));border-radius:.5rem;box-shadow:0 4px 12px rgba(0,0,0,.08);min-width:12rem;padding:.25rem}
+.bb-mention-list button{display:block;width:100%;text-align:start;padding:.35rem .6rem;border-radius:.35rem;font-size:.9rem}
+.bb-mention-list button:hover{background:rgb(var(--primary-50))}
+.bb-chat-mentions{border-bottom:1px solid rgb(var(--gray-200));margin-bottom:.4rem;padding-bottom:.4rem}
 </style>

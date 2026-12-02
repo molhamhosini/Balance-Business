@@ -63,6 +63,14 @@ Route::middleware(['web', 'auth'])->group(function () {
         return $message->isImage() ? $disk->response($message->file_path, $message->file_name) : $disk->download($message->file_path, $message->file_name);
     })->name('chat.file');
 
+    Route::get('/notes/file/{note}', function (\App\Models\RecordNote $note) {
+        abort_unless($note->file_path && auth()->user()->companies()->whereKey($note->company_id)->exists(), 403);
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($disk->exists($note->file_path), 404);
+
+        return $note->isImage() ? $disk->response($note->file_path, $note->file_name) : $disk->download($note->file_path, $note->file_name);
+    })->name('note.file');
+
     Route::get('/invoices/{invoice}/print', function (\App\Models\Invoice $invoice) {
         abort_unless(auth()->user()->canAccessTenant($invoice->company) && auth()->user()->can(\App\Support\Perm::INVOICES_VIEW), 403);
 

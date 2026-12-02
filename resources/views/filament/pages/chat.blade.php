@@ -2,6 +2,18 @@
     @php($s = $this->state())
     <div class="bb-chat" wire:poll.4s>
         <aside class="bb-chat-list">
+            @if ($s['mentions']->isNotEmpty())
+                <div class="bb-chat-mentions">
+                    <div class="bb-chat-sep">{{ __('Mentioned you') }}</div>
+                    @foreach ($s['mentions'] as $mn)
+                        <button type="button" wire:click="openMention({{ $mn->id }})" wire:key="mn-{{ $mn->id }}" class="bb-chat-conv">
+                            <x-filament::icon icon="heroicon-o-at-symbol" class="h-5 w-5 shrink-0" />
+                            <span class="truncate">{{ \App\Services\Chat\ChatService::documentLabel($mn->note?->notable) }} · {{ $mn->note?->user?->name }}</span>
+                            <span class="bb-chat-badge">1</span>
+                        </button>
+                    @endforeach
+                </div>
+            @endif
             @foreach ($s['list'] as $c)
                 @php($n = $s['unread'][$c->id] ?? 0)
                 <button type="button" wire:click="open({{ $c->id }})" wire:key="conv-{{ $c->id }}" class="bb-chat-conv {{ $s['current']?->id === $c->id ? 'active' : '' }}">

@@ -981,5 +981,8 @@
     "No messages yet. Say hello!": "لا توجد رسائل بعد. ابدأ المحادثة!",
     "Attach a file": "إرفاق ملف",
     "Write a message…": "اكتب رسالة…",
-    "Uploading…": "جارٍ الرفع…"
+    "Uploading…": "جارٍ الرفع…",
+    "Write a note… type @ to notify a colleague": "اكتب ملاحظة… واكتب @ لتنبيه زميل",
+    ":n colleague(s) notified.": "تم تنبيه :n من الزملاء.",
+    "Mentioned you": "تمت الإشارة إليك"
 }
