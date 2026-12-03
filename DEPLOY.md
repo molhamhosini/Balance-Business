@@ -61,6 +61,10 @@ MAIL_FROM_NAME="اسم الشركة"
 
 ## التحديثات
 
+> مهم: الأمر `php` وحده في SSH على Hostinger قد يشغّل PHP 8.2. استعمل المسار الكامل `/opt/alt/php83/usr/bin/php` بدلاً من `php`
+> (مثلاً `/opt/alt/php83/usr/bin/php artisan migrate --force` و `/opt/alt/php83/usr/bin/php $(which composer) install ...`)،
+> أو أضف مرة واحدة إلى `~/.bashrc` السطر `alias php=/opt/alt/php83/usr/bin/php` ثم افتح جلسة SSH جديدة.
+
 ```bash
 cd ~/domains/YOUR-DOMAIN/app
 php artisan down
