@@ -63,6 +63,8 @@ class Backups extends Page
     public function downloadAction(): Action
     {
         return Action::make('download')->label(__('Download'))->icon('heroicon-o-arrow-down-tray')->color('gray')->link()
+            ->modalHeading(__('Download backup'))->modalDescription(__('The file holds all the data of all companies.'))
+            ->form([static::passwordField()])
             ->action(fn (array $arguments) => response()->download(app(BackupService::class)->path($arguments['name'] ?? '')));
     }
 
@@ -73,7 +75,7 @@ class Backups extends Page
             ->modalHeading(fn (array $arguments) => __('Restore backup :n?', ['n' => $arguments['name'] ?? '']))
             ->modalDescription(__('All data of ALL companies (entries, invoices, users, settings) goes back to the moment of this backup. Anything done after it is removed. A backup of the current state is taken first, so you can undo this.'))
             ->modalSubmitActionLabel(__('Restore'))
-            ->form([Forms\Components\TextInput::make('confirm')->label(__('Type RESTORE to confirm'))->required()
+            ->form([static::passwordField(), Forms\Components\TextInput::make('confirm')->label(__('Type RESTORE to confirm'))->required()
                 ->rule(fn () => function ($attr, $value, $fail) {
                     if (mb_strtoupper(trim((string) $value)) !== 'RESTORE' && trim((string) $value) !== 'استرجاع') {
                         $fail(__('Type RESTORE to confirm'));
@@ -96,9 +98,16 @@ class Backups extends Page
         return Action::make('delete')->label(__('Delete'))->icon('heroicon-o-trash')->color('danger')->link()
             ->requiresConfirmation()
             ->modalHeading(fn (array $arguments) => __('Delete backup :n?', ['n' => $arguments['name'] ?? '']))
+            ->form([static::passwordField()])
             ->action(function (array $arguments) {
                 app(BackupService::class)->delete($arguments['name'] ?? '');
                 Notification::make()->success()->title(__('Deleted'))->send();
             });
+    }
+
+    /** Backups hold everything, so download, restore and delete ask for the admin's password again. */
+    public static function passwordField(): Forms\Components\TextInput
+    {
+        return Forms\Components\TextInput::make('current_password')->label(__('Your password'))->password()->required()->currentPassword();
     }
 }

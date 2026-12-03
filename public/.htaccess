@@ -1,9 +1,22 @@
+# Never serve hidden files (.env, .git, .htpasswd...) or backup/source leftovers.
+<IfModule mod_authz_core.c>
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+    <FilesMatch "\.(env|log|sql|gz|zip|bak|sh|ini|lock|md|yml|yaml)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
     </IfModule>
 
     RewriteEngine On
+
+    # Hidden folders such as /.git are refused; only /.well-known (SSL certificate checks) stays open.
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .

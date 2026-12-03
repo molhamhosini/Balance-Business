@@ -32,7 +32,7 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
+            ->login(\App\Filament\Admin\Pages\Auth\Login::class)
             ->profile(\App\Filament\Admin\Pages\Auth\EditProfile::class)
             ->brandName(fn () => __('Business Balance'))
             ->colors([
@@ -66,6 +66,11 @@ class AdminPanelProvider extends PanelProvider
                     ->label(fn () => app()->getLocale() === 'ar' ? 'English' : 'العربية')
                     ->icon('heroicon-o-language')
                     ->url(fn () => route('locale.switch', app()->getLocale() === 'ar' ? 'en' : 'ar')),
+                MenuItem::make()
+                    ->label(fn () => __('Two-step verification'))
+                    ->icon('heroicon-o-shield-check')
+                    ->url(fn () => \Filament\Facades\Filament::getTenant() ? \App\Filament\Admin\Pages\TwoFactor::getUrl() : null)
+                    ->visible(fn () => (bool) \Filament\Facades\Filament::getTenant()),
             ])
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.components.styles'))
             ->renderHook(PanelsRenderHook::PAGE_START, fn () => view('filament.components.print-letterhead'))
@@ -87,6 +92,6 @@ class AdminPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
                 SetLocale::class,
             ])
-            ->authMiddleware([Authenticate::class]);
+            ->authMiddleware([Authenticate::class, \App\Http\Middleware\EnsureTwoFactorPassed::class], isPersistent: true);
     }
 }

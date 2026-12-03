@@ -11,7 +11,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->alias(['2fa' => \App\Http\Middleware\EnsureTwoFactorPassed::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
