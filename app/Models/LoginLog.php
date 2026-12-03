@@ -25,7 +25,19 @@ class LoginLog extends Model
 
     public function user(): BelongsTo { return $this->belongsTo(User::class); }
 
-    public static function record(string $event, ?User $user = null, ?string $email = null): self
+    /** Never lets a logging problem (e.g. the table not migrated yet) break signing in or out. */
+    public static function record(string $event, ?User $user = null, ?string $email = null): ?self
+    {
+        try {
+            return self::write($event, $user, $email);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
+    }
+
+    private static function write(string $event, ?User $user, ?string $email): self
     {
         $req = request();
 
