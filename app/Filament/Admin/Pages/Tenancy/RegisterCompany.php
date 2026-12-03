@@ -34,6 +34,7 @@ class RegisterCompany extends RegisterTenant
             Forms\Components\Placeholder::make('end_preview')->label(__('End date (12 months)'))
             ->content(fn (\Filament\Forms\Get $get) => $get('fiscal_year_start') ? \Carbon\CarbonImmutable::parse($get('fiscal_year_start'))->addMonthsNoOverflow(12)->subDay()->format('Y-m-d') : '—'),
             Forms\Components\FileUpload::make('chart')->label(__('Chart of accounts (optional, Excel)'))->disk('local')->directory('imports')
+                ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel'])->maxSize(10240)
                 ->helperText(__('Leave empty to use the standard chart supplied with the system.')),
         ]);
     }

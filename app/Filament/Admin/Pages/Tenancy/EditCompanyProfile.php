@@ -26,7 +26,8 @@ class EditCompanyProfile extends EditTenantProfile
                 Forms\Components\TextInput::make('phone')->label(__('Phone')),
                 Forms\Components\TextInput::make('email')->label(__('Email'))->email(),
                 Forms\Components\TextInput::make('address')->label(__('Address')),
-                Forms\Components\FileUpload::make('logo_path')->label(__('Logo'))->image()->disk('public')->directory('logos'),
+                Forms\Components\FileUpload::make('logo_path')->label(__('Logo'))->image()->disk('public')->directory('logos')
+                    ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])->maxSize(4096), // no SVG: it can carry scripts
                 \App\Support\DocImage::upload(Forms\Components\FileUpload::make('stamp_path')->label(__('Company stamp')), 'stamps'),
                 Forms\Components\TextInput::make('base_currency')->label(__('Base currency'))->default('AED')->length(3)->disabled(),
                 Forms\Components\Textarea::make('invoice_footer')->label(__('Invoice footer'))->rows(3)->columnSpanFull()

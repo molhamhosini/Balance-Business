@@ -19,11 +19,62 @@ class User extends Authenticatable implements FilamentUser, HasTenants
 
     protected $fillable = ['name', 'name_en', 'signature_path', 'email', 'password', 'locale', 'is_active'];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_slice'];
 
     protected function casts(): array
     {
-        return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'is_active' => 'boolean'];
+        return [
+            'email_verified_at' => 'datetime', 'password' => 'hashed', 'is_active' => 'boolean',
+            'two_factor_secret' => 'encrypted', 'two_factor_recovery_codes' => 'encrypted:array', 'two_factor_confirmed_at' => 'datetime',
+        ];
+    }
+
+    public function hasTwoFactor(): bool
+    {
+        return $this->two_factor_confirmed_at !== null && filled($this->two_factor_secret);
+    }
+
+    /** Checks an authenticator code (each code works once) or a recovery code (each one is burnt on use). */
+    public function verifyTwoFactor(string $code): bool|string
+    {
+        if (! $this->hasTwoFactor()) {
+            return false;
+        }
+        $slice = \App\Support\Security\Totp::verify($this->two_factor_secret, $code);
+        if ($slice !== null) {
+            if ($this->two_factor_last_slice !== null && $slice <= (int) $this->two_factor_last_slice) {
+                return false; // replayed code
+            }
+            $this->forceFill(['two_factor_last_slice' => $slice])->saveQuietly();
+
+            return true;
+        }
+        $code = strtoupper(trim($code));
+        foreach ((array) $this->two_factor_recovery_codes as $i => $hash) {
+            if ($code !== '' && password_verify($code, $hash)) {
+                $codes = (array) $this->two_factor_recovery_codes;
+                unset($codes[$i]);
+                $this->forceFill(['two_factor_recovery_codes' => array_values($codes)])->saveQuietly();
+
+                return 'recovery';
+            }
+        }
+
+        return false;
+    }
+
+    /** @return string[] plain codes, shown to the user once; only their hashes are stored. */
+    public function newRecoveryCodes(): array
+    {
+        $plain = collect(range(1, 8))->map(fn () => strtoupper(\Illuminate\Support\Str::random(5).'-'.\Illuminate\Support\Str::random(5)))->all();
+        $this->forceFill(['two_factor_recovery_codes' => array_map(fn ($c) => password_hash($c, PASSWORD_DEFAULT), $plain)])->saveQuietly();
+
+        return $plain;
+    }
+
+    public function disableTwoFactor(): void
+    {
+        $this->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null, 'two_factor_last_slice' => null])->saveQuietly();
     }
 
     public function companies(): BelongsToMany { return $this->belongsToMany(Company::class); }

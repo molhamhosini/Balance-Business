@@ -256,5 +256,17 @@
     "Received cheques due": "Received cheques due",
     ":n cheques due for collection": ":n cheques due for collection",
     "Issued cheques due": "Issued cheques due",
-    ":n cheques due for payment": ":n cheques due for payment"
+    ":n cheques due for payment": ":n cheques due for payment",
+    "تسجيل دخول": "Signed in",
+    "محاولة دخول فاشلة": "Failed sign-in",
+    "تسجيل خروج": "Signed out",
+    "إيقاف مؤقت بعد محاولات كثيرة": "Paused after too many tries",
+    "محاولة دخول لحساب موقوف": "Sign-in to a disabled account",
+    "تحقق بخطوتين ناجح": "Two-step check passed",
+    "رمز تحقق خاطئ": "Wrong two-step code",
+    "تفعيل التحقق بخطوتين": "Two-step turned on",
+    "إيقاف التحقق بخطوتين": "Two-step turned off",
+    "إعادة ضبط التحقق بخطوتين من المدير": "Two-step reset by admin",
+    "استخدام رمز استرداد": "Recovery code used",
+    "تغيير كلمة المرور": "Password changed"
 }

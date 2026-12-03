@@ -4,19 +4,26 @@ use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin');
 
+// Second sign-in step for users who turned on two-step verification.
+Route::middleware(['web', 'auth'])->prefix('two-factor')->group(function () {
+    Route::get('/', [\App\Http\Controllers\TwoFactorChallengeController::class, 'show'])->name('two-factor.challenge');
+    Route::post('/', [\App\Http\Controllers\TwoFactorChallengeController::class, 'verify'])->middleware('throttle:10,1')->name('two-factor.verify');
+    Route::post('/cancel', [\App\Http\Controllers\TwoFactorChallengeController::class, 'cancel'])->name('two-factor.cancel');
+});
+
 Route::get('/locale/{locale}', function (string $locale) {
     abort_unless(in_array($locale, ['ar', 'en'], true), 404);
     session(['locale' => $locale]);
     auth()->user()?->update(['locale' => $locale]);
 
     return back();
-})->middleware(['web', 'auth'])->name('locale.switch');
+})->middleware(['web', 'auth', '2fa'])->name('locale.switch');
 
 Route::get('/vouchers/{voucher}/print', function (\App\Models\Voucher $voucher) {
     abort_unless(auth()->user()->canAccessTenant($voucher->company) && auth()->user()->can(\App\Support\Perm::VOUCHERS_VIEW), 403);
 
     return view('print.voucher', ['v' => $voucher->load(['company', 'branch', 'cashAccount', 'counterAccount', 'taxCode', 'creator', 'poster'])]);
-})->middleware(['web', 'auth'])->name('voucher.print');
+})->middleware(['web', 'auth', '2fa'])->name('voucher.print');
 
 // Link sent to the customer by email / WhatsApp: no login, protected by a signed, expiring URL.
 Route::get('/i/{invoice}', function (\App\Models\Invoice $invoice) {
@@ -41,7 +48,7 @@ Route::post('/i/{invoice}/sign', function (\App\Models\Invoice $invoice, \Illumi
 Route::get('/r/{file}', function (string $file) {
     abort_unless(preg_match('/^[0-9a-f-]{36}\.pdf$/', $file) && \Illuminate\Support\Facades\Storage::disk('local')->exists('shared-reports/'.$file), 404);
 
-    return \Illuminate\Support\Facades\Storage::disk('local')->download('shared-reports/'.$file, request('name', 'report.pdf'), ['Content-Type' => 'application/pdf']);
+    return \Illuminate\Support\Facades\Storage::disk('local')->download('shared-reports/'.$file, \App\Support\Security\SafeFile::name((string) request('name', 'report.pdf'), 'report.pdf'), ['Content-Type' => 'application/pdf']);
 })->middleware(['web', 'signed'])->name('report.shared');
 
 // Report PDF opened in the browser to print: signed, short-lived link, shown inline.
@@ -50,17 +57,17 @@ Route::get('/rp/{file}', function (string $file) {
 
     return response()->file(\Illuminate\Support\Facades\Storage::disk('local')->path('print-reports/'.$file), [
         'Content-Type' => 'application/pdf',
-        'Content-Disposition' => 'inline; filename="'.str_replace('"', '', request('name', 'report.pdf')).'"',
+        'Content-Disposition' => 'inline; filename="'.\App\Support\Security\SafeFile::name((string) request('name', 'report.pdf'), 'report.pdf').'"',
     ]);
 })->middleware(['web', 'signed'])->name('report.print');
 
-Route::middleware(['web', 'auth'])->group(function () {
+Route::middleware(['web', 'auth', '2fa'])->group(function () {
     Route::get('/chat/file/{message}', function (\App\Models\ChatMessage $message) {
         abort_unless($message->file_path && app(\App\Services\Chat\ChatService::class)->canAccess(auth()->user(), $message->conversation), 403);
         $disk = \Illuminate\Support\Facades\Storage::disk('local');
         abort_unless($disk->exists($message->file_path), 404);
 
-        return $message->isImage() ? $disk->response($message->file_path, $message->file_name) : $disk->download($message->file_path, $message->file_name);
+        return \App\Support\Security\SafeFile::serve($disk, $message->file_path, $message->file_name, $message->isImage());
     })->name('chat.file');
 
     Route::get('/notes/file/{note}', function (\App\Models\RecordNote $note) {
@@ -68,7 +75,7 @@ Route::middleware(['web', 'auth'])->group(function () {
         $disk = \Illuminate\Support\Facades\Storage::disk('local');
         abort_unless($disk->exists($note->file_path), 404);
 
-        return $note->isImage() ? $disk->response($note->file_path, $note->file_name) : $disk->download($note->file_path, $note->file_name);
+        return \App\Support\Security\SafeFile::serve($disk, $note->file_path, $note->file_name, $note->isImage());
     })->name('note.file');
 
     Route::get('/invoices/{invoice}/print', function (\App\Models\Invoice $invoice) {

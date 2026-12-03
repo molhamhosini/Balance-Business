@@ -64,8 +64,11 @@ class BackupTest extends AccountingTestCase
         Livewire::test(Backups::class)->callAction('create', ['note' => 'test'])->assertHasNoActionErrors();
         $this->assertCount(1, $this->svc()->list());
         $name = $this->svc()->list()[0]['name'];
-        Livewire::test(Backups::class)->callAction('download', arguments: ['name' => $name])->assertFileDownloaded($name);
-        Livewire::test(Backups::class)->callAction('delete', arguments: ['name' => $name]);
+        Livewire::test(Backups::class)->callAction('download', ['current_password' => 'wrong-password'], arguments: ['name' => $name])->assertHasActionErrors(['current_password']);
+        Livewire::test(Backups::class)->callAction('download', ['current_password' => 'password'], arguments: ['name' => $name])->assertFileDownloaded($name);
+        Livewire::test(Backups::class)->callAction('delete', ['current_password' => 'wrong-password'], arguments: ['name' => $name]);
+        $this->assertCount(1, $this->svc()->list());
+        Livewire::test(Backups::class)->callAction('delete', ['current_password' => 'password'], arguments: ['name' => $name]);
         $this->assertCount(0, $this->svc()->list());
     }
 
