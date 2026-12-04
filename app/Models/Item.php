@@ -46,6 +46,28 @@ class Item extends Model
         return (string) ($this->units->firstWhere('name', $unit)?->factor ?? 1);
     }
 
+    /** Unit proposed on a new sales or purchase line (falls back to the base unit). */
+    public function defaultUnit(bool $sale): string
+    {
+        $u = $sale ? $this->sale_unit : $this->purchase_unit;
+
+        return $u && ($u === $this->unit || $this->units->contains('name', $u)) ? $u : $this->unit;
+    }
+
+    /** Sale price of one unit: the unit's own price when set, else the base price × factor. */
+    public function salePriceFor(string $unit): float
+    {
+        if ($unit === $this->unit) {
+            return (float) $this->sale_price;
+        }
+        $u = $this->units->firstWhere('name', $unit);
+        if ($u && (float) $u->sale_price) {
+            return (float) $u->sale_price;
+        }
+
+        return round((float) $this->sale_price * (float) $this->factorOf($unit), 4);
+    }
+
     public static function nextCode(int $companyId): string
     {
         $n = static::where('company_id', $companyId)->where('code', 'like', 'P%')->count() + 1;

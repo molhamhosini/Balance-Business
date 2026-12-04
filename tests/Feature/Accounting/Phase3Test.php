@@ -57,6 +57,29 @@ class Phase3Test extends AccountingTestCase
         return $this->invoices()->post($this->invoices()->saveDraft(new Invoice($a + ['company_id' => $this->company->id, 'branch_id' => $this->branchId(), 'kind' => 'sale', 'payment' => 'credit', 'party_id' => $c->id, 'date' => '2026-11-06']), $lines, $this->entry), $this->accountant);
     }
 
+    public function test_item_bought_by_carton_and_sold_by_kg(): void
+    {
+        $item = $this->item();
+        $item->units()->create(['name' => 'كرتون', 'factor' => 10]);
+        $item->forceFill(['purchase_unit' => 'كرتون', 'sale_unit' => $item->unit, 'sale_price' => '30'])->save();
+        $item->refresh();
+        $this->assertSame('كرتون', $item->defaultUnit(false));
+        $this->assertSame($item->unit, $item->defaultUnit(true));
+        $this->assertSame(300.0, $item->salePriceFor('كرتون'));
+        $this->assertSame(30.0, $item->salePriceFor($item->unit));
+
+        // 5 cartons bought = 50 kg in stock; selling 12 kg leaves 38 kg.
+        $this->bill($this->party('supplier'), [['item_id' => $item->id, 'quantity' => '5', 'unit' => 'كرتون', 'unit_price' => '200', 'tax_code_id' => $this->tax('SR')]]);
+        $this->assertSame('50.000', $item->fresh()->qty_on_hand);
+        $this->assertSame('20.000000', $item->fresh()->avg_cost);
+        $this->sale($this->party('customer'), [['item_id' => $item->id, 'quantity' => '12', 'unit' => $item->unit, 'unit_price' => '30']]);
+        $this->assertSame('38.000', $item->fresh()->qty_on_hand);
+
+        // A unit removed from the card falls back to the base unit.
+        $item->forceFill(['purchase_unit' => 'صندوق'])->save();
+        $this->assertSame($item->unit, $item->fresh()->defaultUnit(false));
+    }
+
     public function test_weighted_average_cost_and_sale_posts_cogs(): void
     {
         $item = $this->item();

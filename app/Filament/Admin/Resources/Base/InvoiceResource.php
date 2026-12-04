@@ -241,14 +241,15 @@ abstract class InvoiceResource extends Resource
             $set('account_id', $account);
         }
         $set('description', $i->name);
-        $set('unit', $i->unit);
+        $unit = $i->defaultUnit($sale); // e.g. bought by the carton, sold by the kg
+        $set('unit', $unit);
         if ($sale && ($last = static::lastSalePrice($get('../../party_id'), $i->id, null, $get('../../currency')))) {
-            $set('unit', $last['unit'] ?: $i->unit);
+            $set('unit', $last['unit'] ?: $unit);
             $set('unit_price', $last['price']);
         } elseif ($sale) {
-            $set('unit_price', (float) $i->sale_price);
+            $set('unit_price', $i->salePriceFor($unit));
         } elseif ($i->isStock() && (float) $i->avg_cost) {
-            $set('unit_price', round((float) $i->avg_cost, 4));
+            $set('unit_price', round((float) $i->avg_cost * (float) $i->factorOf($unit), 4));
         }
         $partyTax = $get('../../party_id') ? Party::whereKey($get('../../party_id'))->value('tax_code_id') : null;
         if (! $partyTax && $i->tax_code_id) {
