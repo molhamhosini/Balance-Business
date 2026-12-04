@@ -546,4 +546,42 @@ class InvoicingTest extends AccountingTestCase
         $this->get(\App\Filament\Admin\Pages\SalesByCustomer::getUrl(['tenant' => $this->company]))->assertOk()->assertSee('مطعم الشام');
         $this->get(\App\Filament\Admin\Pages\PurchasesBySupplier::getUrl(['tenant' => $this->company]))->assertOk();
     }
+
+    public function test_customer_and_supplier_balance_pages(): void
+    {
+        $c1 = $this->party('customer');
+        $c2 = $this->party('customer', ['name_ar' => 'مطعم الشام']);
+        $idle = $this->party('customer', ['name_ar' => 'عميل بلا حركة']);
+        $post = fn ($inv) => $this->invoices()->post($inv, $this->accountant);
+        $post($this->invoice('sale', $c1, [$this->line('4111', '10', '100'), $this->line('4113', '1', '200', 'ZR')]));
+        $post($this->invoice('sale', $c2, [$this->line('4111', '2', '50')]));
+        $post($this->invoice('sale_return', $c1, [$this->line('4111', '1', '100')]));
+        $this->invoice('sale', $c2, [$this->line('4111', '9', '999')]); // draft: left out
+        $s = $this->party('supplier');
+        $post($this->invoice('purchase', $s, [$this->line('5111', '4', '25')]));
+
+        \Filament\Facades\Filament::setTenant($this->company);
+        $page = new \App\Filament\Admin\Pages\CustomerBalances;
+        $page->to = now()->toDateString();
+        $rows = $page->tables()[0]['rows'];
+        $this->assertCount(3, $rows); // two customers with a balance + total; the idle one is hidden
+        $byName = collect($rows)->mapWithKeys(fn ($r) => [is_array($r['cells'][1]) ? $r['cells'][1]['t'] : $r['cells'][0] => $r['cells']]);
+        $this->assertSame('1,145.00', $byName[$c1->name][5]['t']); // 1,250 sold - 105 returned
+        $this->assertSame([125000, 10500], array_slice($byName[$c1->name], 3, 2));
+        $this->assertSame('1,250.00', end($rows)['cells'][5]['t']);
+        $this->assertSame(\App\Support\Money::toCents('1250'), $page->data()['totals']['balance']); // fils, divided once
+
+        $page->zero = true;
+        $this->assertCount(4, $page->tables()[0]['rows']);
+
+        $page = new \App\Filament\Admin\Pages\SupplierBalances;
+        $page->to = now()->toDateString();
+        $rows = $page->tables()[0]['rows'];
+        $this->assertSame('105.00', $rows[0]['cells'][5]['t']); // we owe the supplier: shown positive
+
+        $this->actingAs($this->chief);
+        $t = ['tenant' => $this->company];
+        $this->get(\App\Filament\Admin\Pages\CustomerBalances::getUrl($t))->assertOk()->assertSee('مطعم الشام')->assertDontSee('عميل بلا حركة');
+        $this->get(\App\Filament\Admin\Pages\SupplierBalances::getUrl($t))->assertOk();
+    }
 }
