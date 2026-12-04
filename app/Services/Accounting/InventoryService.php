@@ -199,7 +199,10 @@ class InventoryService
                 $lotNo .= '-'.$partyId;
             }
         }
-        $production = $productionDate ?: $date;
+        $production = $productionDate ?: ($item->validity_start_date?->toDateString() ?? $date);
+        if (! $expiryDate && ! $productionDate && $item->validity_end_date) {
+            $expiryDate = $item->validity_end_date->toDateString(); // the item's own validity dates are the default
+        }
         if (! $expiryDate && $item->shelf_life_days) {
             $expiryDate = \Illuminate\Support\Carbon::parse($production)->addDays((int) $item->shelf_life_days)->toDateString();
         }

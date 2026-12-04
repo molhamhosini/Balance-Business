@@ -257,4 +257,37 @@ class AdvancedInventoryTest extends AccountingTestCase
         $this->assertSame('550.0000 AED/kg', $item->fresh()->costLabel());
         $this->assertStringContainsString('Weighted average', CostLabel::method($this->company));
     }
+
+    public function test_item_card_sets_purchase_and_sale_units_with_conversion_factor(): void
+    {
+        $this->actingAs($this->chief);
+        \Filament\Facades\Filament::setTenant($this->company);
+        $page = \Livewire\Livewire::test(\App\Filament\Admin\Resources\ItemResource\Pages\CreateItem::class)
+            ->fillForm(['code' => 'X1', 'name_ar' => 'صنف تحويل', 'type' => 'stock', 'unit' => 'كغ', 'sales_account_id' => $this->acc('4117')])
+            ->set('data.purchase_unit', 'كرتون')->set('data.purchase_factor', '12')
+            ->set('data.sale_unit', 'علبة')->set('data.sale_factor', '0.5');
+        $this->assertSame('24', (string) $page->get('data.purchase_to_sale'), '1 carton = 24 boxes');
+        $page->set('data.purchase_to_sale', '20'); // edit the conversion directly: 1 carton = 20 boxes = 10 kg
+        $page->call('create')->assertHasNoFormErrors();
+
+        $item = Item::where('code', 'X1')->firstOrFail()->load('units');
+        $this->assertSame('10.000000', (string) $item->units->firstWhere('name', 'كرتون')->factor);
+        $this->assertSame('0.500000', (string) $item->units->firstWhere('name', 'علبة')->factor);
+        $this->assertSame('1 كرتون = 20 علبة · 1 علبة = 0.5 كغ', $item->conversionText());
+
+        \Livewire\Livewire::test(\App\Filament\Admin\Resources\ItemResource\Pages\EditItem::class, ['record' => $item->getRouteKey()])
+            ->assertSet('data.purchase_factor', '10')->assertSet('data.sale_factor', '0.5')->assertSet('data.purchase_to_sale', '20');
+        $item->forceFill(['track_lots' => true, 'validity_start_date' => '2026-12-01', 'validity_end_date' => '2026-12-11'])->save();
+        \Livewire\Livewire::test(\App\Filament\Admin\Resources\ItemResource\Pages\EditItem::class, ['record' => $item->getRouteKey()])
+            ->assertSet('data.validity_start_date', fn ($v) => str_starts_with((string) $v, '2026-12-01'))->assertSet('data.validity_end_date', fn ($v) => str_starts_with((string) $v, '2026-12-11'));
+    }
+
+    public function test_item_validity_dates_are_the_default_for_lots_received_without_dates(): void
+    {
+        $item = $this->item(['track_lots' => true, 'shelf_life_days' => 30, 'validity_start_date' => '2026-11-02', 'validity_end_date' => '2026-11-22']);
+        $this->bill($this->party('supplier'), [['item_id' => $item->id, 'quantity' => '5', 'unit_price' => '10']]);
+        $lot = StockLot::where('item_id', $item->id)->firstOrFail();
+        $this->assertSame('2026-11-02', $lot->production_date->toDateString());
+        $this->assertSame('2026-11-22', $lot->expiry_date->toDateString());
+    }
 }
