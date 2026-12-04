@@ -20,11 +20,11 @@ class AssetCategoryResource extends Resource
 
     protected static ?string $model = AssetCategory::class;
     protected static ?string $navigationIcon = 'heroicon-o-squares-2x2';
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 21;
     protected static ?string $viewPermission = Perm::ASSETS_MANAGE;
     protected static ?string $createPermission = Perm::ASSETS_MANAGE;
 
-    public static function getNavigationGroup(): ?string { return __('Fixed assets'); }
+    public static function getNavigationGroup(): ?string { return __('Accounting'); }
     public static function getModelLabel(): string { return __('Asset category'); }
     public static function getPluralModelLabel(): string { return __('Asset categories'); }
 

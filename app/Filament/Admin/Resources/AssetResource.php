@@ -31,11 +31,11 @@ class AssetResource extends Resource
 
     protected static ?string $model = Asset::class;
     protected static ?string $navigationIcon = 'heroicon-o-truck';
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 20;
     protected static ?string $viewPermission = Perm::ASSETS_MANAGE;
     protected static ?string $createPermission = Perm::ASSETS_MANAGE;
 
-    public static function getNavigationGroup(): ?string { return __('Fixed assets'); }
+    public static function getNavigationGroup(): ?string { return __('Accounting'); }
     public static function getModelLabel(): string { return __('Fixed asset'); }
     public static function getPluralModelLabel(): string { return __('Fixed assets'); }
 

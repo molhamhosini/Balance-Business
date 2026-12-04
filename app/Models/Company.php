@@ -53,6 +53,7 @@ class Company extends Model implements HasCurrentTenantLabel
     public function costCenters(): HasMany { return $this->hasMany(CostCenter::class); }
     public function assets(): HasMany { return $this->hasMany(Asset::class); }
     public function assetCategories(): HasMany { return $this->hasMany(AssetCategory::class); }
+    public function userNotes(): HasMany { return $this->hasMany(UserNote::class); }
     public function exchangeRates(): HasMany { return $this->hasMany(ExchangeRate::class); }
     public function transfers(): HasMany { return $this->hasMany(Transfer::class); }
     public function bankStatements(): HasMany { return $this->hasMany(BankStatement::class); }

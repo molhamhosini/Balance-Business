@@ -14,7 +14,7 @@ class AssetRegister extends TableReport
     protected static bool $costCenterFilter = false;
     protected static ?string $reportPermission = Perm::ASSETS_MANAGE;
 
-    public static function getNavigationGroup(): ?string { return __('Fixed assets'); }
+    public static function getNavigationGroup(): ?string { return __('Reports'); }
     public static function getNavigationLabel(): string { return __('Asset register'); }
     public function getTitle(): string { return __('Asset register'); }
 
