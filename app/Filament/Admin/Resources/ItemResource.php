@@ -78,6 +78,12 @@ class ItemResource extends Resource
                     Forms\Components\TextInput::make('factor')->label(__('Base units per unit'))->numeric()->minValue(0.001)->required(),
                     Forms\Components\TextInput::make('barcode')->label(__('Barcode')),
                     Forms\Components\TextInput::make('sale_price')->label(__('Sale price'))->numeric(),
+                ])->live(onBlur: true),
+                Forms\Components\Grid::make(2)->schema([
+                    Forms\Components\Select::make('purchase_unit')->label(__('Purchase unit'))->options(fn (Get $get) => static::unitOptions($get))
+                        ->placeholder(__('Base unit'))->helperText(__('Proposed on purchase invoices, e.g. carton.')),
+                    Forms\Components\Select::make('sale_unit')->label(__('Sale unit'))->options(fn (Get $get) => static::unitOptions($get))
+                        ->placeholder(__('Base unit'))->helperText(__('Proposed on sales invoices, e.g. kg.')),
                 ]),
             ]),
         ]);
@@ -101,6 +107,8 @@ class ItemResource extends Resource
                 Infolists\Components\TextEntry::make('inventoryAccount.label')->label(__('Inventory account'))->placeholder('—')->visible(fn (Item $record) => $record->isStock()),
                 Infolists\Components\TextEntry::make('cogsAccount.label')->label(__('Cost of sales account'))->placeholder('—')->visible(fn (Item $record) => $record->isStock()),
                 Infolists\Components\TextEntry::make('purchaseAccount.label')->label(__('Purchase / expense account'))->placeholder('—')->visible(fn (Item $record) => ! $record->isStock()),
+                Infolists\Components\TextEntry::make('purchase_unit')->label(__('Purchase unit'))->placeholder(fn (Item $record) => $record->unit),
+                Infolists\Components\TextEntry::make('sale_unit')->label(__('Sale unit'))->placeholder(fn (Item $record) => $record->unit),
                 Infolists\Components\TextEntry::make('units_list')->label(__('Other units'))->columnSpanFull()->placeholder('—')
                     ->state(fn (Item $record) => $record->units->map(fn ($u) => $u->name.' = '.rtrim(rtrim((string) $u->factor, '0'), '.').' '.$record->unit)->implode(' · ')),
             ]),
@@ -119,6 +127,14 @@ class ItemResource extends Resource
                     ->state(fn (Item $record) => AuditLog::with('user')->where('auditable_type', $record->getMorphClass())->where('auditable_id', $record->id)->latest('id')->get()),
             ]),
         ]);
+    }
+
+    /** Base unit plus the other units being edited, by name. */
+    public static function unitOptions(Get $get): array
+    {
+        $names = collect($get('units') ?? [])->pluck('name')->filter()->prepend($get('unit'))->filter()->unique()->values();
+
+        return $names->mapWithKeys(fn ($n) => [$n => $n])->all();
     }
 
     public static function table(Table $table): Table

@@ -41,7 +41,8 @@ class AccountingOverview extends StatsOverviewWidget
             Stat::make(__('Revenue this month'), Money::format($is['totals']['revenue']))->description(__('Net profit').': '.Money::format($is['net']))
                 ->color($is['net'] >= 0 ? 'success' : 'danger')->icon('heroicon-o-arrow-trending-up')
                 ->url(\App\Filament\Admin\Pages\IncomeStatement::getUrl()),
-            Stat::make(__('VAT due this quarter'), Money::format($vat['14']['vat']))->description(__('Output').' '.Money::format($vat['12']['vat']).' − '.__('Input').' '.Money::format($vat['13']['vat']))->icon('heroicon-o-receipt-percent')
+            Stat::make($vat['14']['refundable'] ? __('VAT refundable this quarter') : __('VAT due this quarter'), Money::format($vat['14']['vat']))
+                ->color($vat['14']['refundable'] ? 'success' : null)->description(__('Output').' '.Money::format($vat['12']['vat']).' − '.__('Input').' '.Money::format($vat['13']['vat']))->icon('heroicon-o-receipt-percent')
                 ->url(\App\Filament\Admin\Pages\VatReturn::getUrl()),
             Stat::make(__('Documents to post'), (string) $drafts)->description(__('Draft entries and vouchers'))->color($drafts ? 'warning' : 'success')
                 ->icon('heroicon-o-clock')->url(VoucherResource::getUrl('index', ['activeTab' => 'draft'])),

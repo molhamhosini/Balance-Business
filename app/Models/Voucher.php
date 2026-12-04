@@ -13,7 +13,7 @@ class Voucher extends Model
 
     public const STATUSES = ['draft' => 'مسودة', 'posted' => 'مرحّل', 'cancelled' => 'ملغى'];
 
-    public const CHEQUE_STATUSES = ['in_box' => 'بالصندوق', 'deposited' => 'مودع', 'issued' => 'صادر', 'cleared' => 'مصروف من البنك', 'returned' => 'مرتجع'];
+    public const CHEQUE_STATUSES = ['in_box' => 'بالصندوق', 'deposited' => 'مودع', 'issued' => 'صادر', 'cleared' => 'مصروف من البنك', 'returned' => 'مرتجع', 'handed_back' => 'مرتجع - سُلّم للعميل'];
 
     public const METHODS = ['cash' => 'نقداً', 'bank_transfer' => 'تحويل بنكي', 'cheque' => 'شيك', 'card' => 'بطاقة'];
 
@@ -24,7 +24,7 @@ class Voucher extends Model
     protected static function booted(): void
     {
         static::updating(function (Voucher $v) {
-            if (($v->getOriginal('status') ?? 'draft') !== 'draft' && array_diff(array_keys($v->getDirty()), ['status', 'cheque_status', 'cheque_entry_id', 'updated_at'])) {
+            if (($v->getOriginal('status') ?? 'draft') !== 'draft' && array_diff(array_keys($v->getDirty()), ['status', 'cheque_status', 'cheque_entry_id', 'cheque_image_path', 'updated_at'])) {
                 throw new AccountingException(__('A posted voucher cannot be modified. Cancel it with a reversing entry.'));
             }
         });

@@ -100,6 +100,17 @@ class BankingService
 
         return DB::transaction(function () use ($v, $action, $user, $date, $bankAccountId, $reason) {
             $v = Voucher::whereKey($v->id)->lockForUpdate()->firstOrFail();
+            if ($action === 'hand_back') {
+                // A returned cheque given back to the customer: its return entry already cancelled the receipt,
+                // so nothing is posted; the cheque is closed and shows on the statement without effect.
+                if ($v->type !== 'receipt' || $v->cheque_status !== 'returned') {
+                    throw new AccountingException(__('Only a returned received cheque can be handed back to the customer.'));
+                }
+                $v->forceFill(['cheque_status' => 'handed_back'])->save();
+                AuditLog::record('cheque_handed_back', $v, ['cheque_status' => 'returned'], ['cheque_status' => 'handed_back', 'date' => $date], $reason);
+
+                return $v;
+            }
             $company = $v->company;
             $in = $company->systemAccount('cheques_in');
             $out = $company->systemAccount('cheques_out');
@@ -112,11 +123,14 @@ class BankingService
                 ['in_box', 'deposit'] => ['in_box', 'deposited', [['account_id' => $bank?->id] + $this->dr($amount), ['account_id' => $in->id] + $this->cr($amount)]],
                 ['in_box', 'return'] => ['in_box', 'returned', [$party + $this->dr($amount), ['account_id' => $in->id] + $this->cr($amount)]],
                 ['deposited', 'return'] => ['deposited', 'returned', [$party + $this->dr($amount), ['account_id' => $v->chequeEntry?->lines()->where('debit', '>', 0)->value('account_id') ?? $bank?->id] + $this->cr($amount)]],
+                ['returned', 'redeposit'] => $v->type === 'receipt'
+                    ? ['returned', 'deposited', [['account_id' => $bank?->id] + $this->dr($amount), $party + $this->cr($amount)]]
+                    : throw new AccountingException(__('Only a received cheque can be deposited again.')),
                 ['issued', 'clear'] => ['issued', 'cleared', [['account_id' => $out->id] + $this->dr($amount), ['account_id' => $bank?->id] + $this->cr($amount)]],
                 ['issued', 'return'] => ['issued', 'returned', [['account_id' => $out->id] + $this->dr($amount), $party + $this->cr($amount)]],
                 default => throw new AccountingException(__('This cheque cannot be moved from :s.', ['s' => __(Voucher::CHEQUE_STATUSES[$v->cheque_status] ?? (string) $v->cheque_status)])),
             };
-            if (in_array($action, ['deposit', 'clear'], true) && ! $bank?->is_bank) {
+            if (in_array($action, ['deposit', 'clear', 'redeposit'], true) && ! $bank?->is_bank) {
                 throw new AccountingException(__('Choose a bank account.'));
             }
             if ($action === 'return' && blank($reason)) {

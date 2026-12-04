@@ -62,6 +62,7 @@ class ListCheques extends ListRecords
             'open' => Tab::make(__('Open'))->modifyQueryUsing(fn (Builder $query) => $query->whereIn('cheque_status', ['in_box', 'issued'])),
             'due_received' => Tab::make(__('Received cheques due'))->modifyQueryUsing(fn (Builder $query) => \App\Filament\Admin\Widgets\DueTransactions::dueReceived($query)),
             'due_issued' => Tab::make(__('Issued cheques due'))->modifyQueryUsing(fn (Builder $query) => \App\Filament\Admin\Widgets\DueTransactions::dueIssued($query)),
+            'returned' => Tab::make(__('Returned cheques'))->modifyQueryUsing(fn (Builder $query) => $query->whereIn('cheque_status', ['returned', 'handed_back'])),
             'received' => Tab::make(__('Received'))->modifyQueryUsing(fn (Builder $query) => $query->where('type', 'receipt')),
             'issued' => Tab::make(__('Issued'))->modifyQueryUsing(fn (Builder $query) => $query->where('type', 'payment')),
             'all' => Tab::make(__('All')),

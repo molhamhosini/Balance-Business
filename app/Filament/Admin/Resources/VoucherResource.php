@@ -121,6 +121,7 @@ class VoucherResource extends Resource
                     }),
                 Forms\Components\TextInput::make('cheque_bank')->label(__('Drawn on bank'))->visible(fn (Get $get) => $get('payment_method') === 'cheque'),
                 Forms\Components\DatePicker::make('cheque_due_date')->label(__('Cheque due date'))->visible(fn (Get $get) => $get('payment_method') === 'cheque'),
+                static::chequeImageField()->visible(fn (Get $get) => $get('payment_method') === 'cheque')->columnSpanFull(),
                 Forms\Components\Select::make('cost_center_id')->label(__('Cost center'))->options(fn () => Options::costCenters())->searchable(),
                 Forms\Components\TextInput::make('description')->label(__('Description'))->columnSpan(3),
                 Forms\Components\Toggle::make('post_now')->label(__('Post now'))->inline(false)
@@ -182,6 +183,8 @@ class VoucherResource extends Resource
                 Infolists\Components\TextEntry::make('total')->label(__('Total'))->numeric(2, locale: 'en')->weight('bold')->size('lg'),
                 Infolists\Components\TextEntry::make('cheque_number')->label(__('Cheque number'))->visible(fn (Voucher $r) => $r->payment_method === 'cheque')
                     ->suffix(fn (Voucher $r) => $r->cheque_status ? ' · '.__(Voucher::CHEQUE_STATUSES[$r->cheque_status]).($r->cheque_due_date ? ' · '.$r->cheque_due_date->format('Y-m-d') : '') : ''),
+                Infolists\Components\TextEntry::make('cheque_image_path')->label(__('Cheque image'))->visible(fn (Voucher $r) => filled($r->cheque_image_path))
+                    ->formatStateUsing(fn () => __('Open'))->url(fn (Voucher $r) => route('cheque.image', $r), true)->color('primary')->icon('heroicon-o-photo'),
                 Infolists\Components\TextEntry::make('costCenter.label')->label(__('Cost center'))->placeholder('—'),
                 Infolists\Components\TextEntry::make('description')->label(__('Description'))->placeholder('—'),
                 Infolists\Components\TextEntry::make('creator.name')->label(__('Entered by')),
@@ -195,6 +198,16 @@ class VoucherResource extends Resource
                     ->state(fn (Voucher $r) => AuditLog::with('user')->where('auditable_type', $r->getMorphClass())->where('auditable_id', $r->id)->latest('id')->get()),
             ]),
         ]);
+    }
+
+    /** Optional photo or scan of the cheque (drag and drop or pick a file); kept private, opened only by signed-in users. */
+    public static function chequeImageField(): Forms\Components\FileUpload
+    {
+        return Forms\Components\FileUpload::make('cheque_image_path')->label(__('Cheque image (optional)'))
+            ->disk('local')->directory(fn () => 'cheques/'.Options::companyId())->visibility('private')
+            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])->maxSize(10240)
+            ->openable()->downloadable()->imagePreviewHeight('140')
+            ->helperText(__('Drag the photo or scan of the cheque here, or click to choose it (JPG, PNG or PDF).'));
     }
 
     public static function table(Table $table): Table

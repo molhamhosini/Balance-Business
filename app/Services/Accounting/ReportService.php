@@ -278,7 +278,9 @@ class ReportService
         $boxes['11'] = ['amount' => $sum(['9', '10'], 'amount'), 'vat' => $sum(['9', '10'], 'vat'), 'adjustment' => 0];
         $boxes['12'] = ['amount' => 0, 'vat' => $boxes['8']['vat'], 'adjustment' => 0];
         $boxes['13'] = ['amount' => 0, 'vat' => $boxes['11']['vat'], 'adjustment' => 0];
-        $boxes['14'] = ['amount' => 0, 'vat' => $boxes['12']['vat'] - $boxes['13']['vat'], 'adjustment' => 0];
+        // Box 14 is always shown as a positive amount: payable when output VAT is higher, refundable when input VAT is higher.
+        $net = $boxes['12']['vat'] - $boxes['13']['vat'];
+        $boxes['14'] = ['amount' => 0, 'vat' => abs($net), 'adjustment' => 0, 'refundable' => $net < 0];
 
         return $boxes;
     }
@@ -306,6 +308,19 @@ class ReportService
         '13' => 'مجموع الضريبة القابلة للاسترداد التابعة للفترة الضريبية',
         '14' => 'الضريبة المستحقة الدفع للفترة الضريبية',
     ];
+
+    public const VAT_REFUNDABLE_LABEL = 'الضريبة القابلة للاسترداد للفترة الضريبية';
+
+    /** Box labels for a computed return: box 14 reads "refundable" when input VAT exceeds output VAT. */
+    public static function vat201Labels(array $data): array
+    {
+        $labels = self::VAT201_LABELS;
+        if (! empty($data['14']['refundable'])) {
+            $labels['14'] = self::VAT_REFUNDABLE_LABEL;
+        }
+
+        return $labels;
+    }
 
     private function saleBox(object $r): ?string
     {
@@ -338,6 +353,7 @@ class ReportService
             ->get(['e.id as entry_id', 'e.date', 'e.number', 'e.description as entry_description', 'l.description', 'l.debit', 'l.credit', 'e.source_type', 'e.source_id',
                 'p.code as party_code', 'p.name_ar as party_name_ar', 'p.name_en as party_name_en']);
         $branchName = fn ($r) => (app()->getLocale() === 'en' && $r->party_name_en ? $r->party_name_en : $r->party_name_ar);
+        $rows = $this->foldHandedBackCheques($rows, $party);
         $bal = $opening;
         $dr = $cr = 0;
         $out = [];
@@ -347,11 +363,47 @@ class ReportService
             $bal += $d - $c;
             $dr += $d;
             $cr += $c;
-            $out[] = ['entry_id' => $r->entry_id, 'date' => (string) $r->date, 'number' => $r->number, 'description' => $r->entry_description ?: $r->description,
+            $out[] = ['entry_id' => $r->entry_id, 'date' => (string) $r->date, 'number' => $r->number, 'description' => $r->entry_description ?: $r->description, 'handed_back' => $r->handed_back ?? false,
                 'branch' => $party->has_branches ? $branchName($r) : null, 'debit' => $d, 'credit' => $c, 'balance' => $bal];
         }
 
         return ['opening' => $opening, 'rows' => $out, 'debit' => $dr, 'credit' => $cr, 'closing' => $bal, 'branches' => $party->has_branches];
+    }
+
+    /**
+     * A returned cheque handed back to the customer has no net effect: its receipt and return lines
+     * (and any re-deposit / second return) cancel out. When all of them fall in the period, they are
+     * shown as one line marked "returned, handed back" with no amount instead of the separate lines.
+     */
+    private function foldHandedBackCheques(\Illuminate\Support\Collection $rows, \App\Models\Party $party): \Illuminate\Support\Collection
+    {
+        $morph = (new \App\Models\Voucher)->getMorphClass();
+        $ids = $rows->where('source_type', $morph)->pluck('source_id')->unique()->all();
+        if (! $ids) {
+            return $rows;
+        }
+        $handed = \App\Models\Voucher::whereIn('id', $ids)->where('cheque_status', 'handed_back')->get()->keyBy('id');
+        foreach ($handed as $v) {
+            $mine = $rows->filter(fn ($r) => $r->source_type === $morph && (int) $r->source_id === $v->id);
+            $all = DB::table('journal_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
+                ->whereIn('l.party_id', $party->familyIds())->whereIn('e.status', ['posted', 'reversed'])
+                ->where('e.source_type', $morph)->where('e.source_id', $v->id)
+                ->selectRaw('COUNT(*) as n, COALESCE(SUM(l.debit),0) - COALESCE(SUM(l.credit),0) as net')->first();
+            if ($mine->count() !== (int) $all->n || Money::toCents((string) $all->net) !== 0) {
+                continue; // some lines fall outside the period: keep them so the balance stays right
+            }
+            $first = $mine->first();
+            $row = clone $first;
+            $row->number = $v->display_number;
+            $row->entry_description = __('Cheque :n returned and handed back to the customer (no effect)', ['n' => $v->cheque_number]);
+            $row->debit = 0;
+            $row->credit = 0;
+            $row->handed_back = true;
+            $firstKey = $mine->keys()->first();
+            $rows = $rows->map(fn ($r, $k) => $k === $firstKey ? $row : $r)->forget($mine->keys()->slice(1)->all());
+        }
+
+        return $rows->values();
     }
 
     public const AGING_BUCKETS = ['current' => 'غير مستحق', '1-7' => '1-7', '8-15' => '8-15', '16-30' => '16-30', '31-60' => '31-60', '61-90' => '61-90', '90+' => '+90'];
@@ -567,7 +619,7 @@ class ReportService
             if ($milli === 0 && $value === 0) {
                 continue;
             }
-            $rows[] = ['item_id' => $r->item_id, 'code' => $r->code, 'name' => $r->name_ar, 'unit' => $r->unit, 'qty' => $milli, 'value' => $value, 'avg' => $milli ? $value * 10 / $milli : 0, 'last_move' => $r->last_move];
+            $rows[] = ['item_id' => $r->item_id, 'code' => $r->code, 'name' => $r->name_ar, 'unit' => $r->unit, 'qty' => $milli, 'value' => $value, 'avg' => $milli ? $value * 1000 / $milli : 0, 'last_move' => $r->last_move]; // avg: fils per base unit
             $total += $value;
         }
 
