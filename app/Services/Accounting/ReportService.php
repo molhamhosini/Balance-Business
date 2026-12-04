@@ -278,7 +278,9 @@ class ReportService
         $boxes['11'] = ['amount' => $sum(['9', '10'], 'amount'), 'vat' => $sum(['9', '10'], 'vat'), 'adjustment' => 0];
         $boxes['12'] = ['amount' => 0, 'vat' => $boxes['8']['vat'], 'adjustment' => 0];
         $boxes['13'] = ['amount' => 0, 'vat' => $boxes['11']['vat'], 'adjustment' => 0];
-        $boxes['14'] = ['amount' => 0, 'vat' => $boxes['12']['vat'] - $boxes['13']['vat'], 'adjustment' => 0];
+        // Box 14 is always shown as a positive amount: payable when output VAT is higher, refundable when input VAT is higher.
+        $net = $boxes['12']['vat'] - $boxes['13']['vat'];
+        $boxes['14'] = ['amount' => 0, 'vat' => abs($net), 'adjustment' => 0, 'refundable' => $net < 0];
 
         return $boxes;
     }
@@ -306,6 +308,19 @@ class ReportService
         '13' => 'مجموع الضريبة القابلة للاسترداد التابعة للفترة الضريبية',
         '14' => 'الضريبة المستحقة الدفع للفترة الضريبية',
     ];
+
+    public const VAT_REFUNDABLE_LABEL = 'الضريبة القابلة للاسترداد للفترة الضريبية';
+
+    /** Box labels for a computed return: box 14 reads "refundable" when input VAT exceeds output VAT. */
+    public static function vat201Labels(array $data): array
+    {
+        $labels = self::VAT201_LABELS;
+        if (! empty($data['14']['refundable'])) {
+            $labels['14'] = self::VAT_REFUNDABLE_LABEL;
+        }
+
+        return $labels;
+    }
 
     private function saleBox(object $r): ?string
     {

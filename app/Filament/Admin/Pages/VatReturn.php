@@ -36,8 +36,9 @@ class VatReturn extends ReportPage
     protected function exportRows(): array
     {
         $rows = [];
-        foreach (ReportService::VAT201_LABELS as $box => $label) {
+        foreach (ReportService::vat201Labels($this->getData()) as $box => $label) {
             $b = $this->getData()[$box];
+            $label = __($label);
             $rows[] = [$box, $label, $b['amount'], $b['vat'], $b['adjustment']];
         }
 
@@ -57,6 +58,9 @@ class VatReturn extends ReportPage
                 $b = $data[$box];
                 if (! in_array($box, ['12', '13', '14'], true)) {
                     $sheet->setCellValue('L'.$r, $b['amount'] / 100);
+                }
+                if ($box === '14' && ! empty($b['refundable'])) {
+                    $sheet->setCellValue('G'.$r, ReportService::VAT_REFUNDABLE_LABEL);
                 }
                 $sheet->setCellValue('M'.$r, $b['vat'] / 100);
                 $sheet->setCellValue('N'.$r, $b['adjustment'] / 100);
