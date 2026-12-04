@@ -109,6 +109,9 @@ class VoucherService
             if ($v->status !== 'posted') {
                 throw new AccountingException(__('Only posted vouchers can be cancelled.'));
             }
+            if (in_array($v->cheque_status, ['returned', 'handed_back'], true)) {
+                throw new AccountingException(__('This cheque was returned and its entry is already reversed.'));
+            }
             $this->posting->reverse($v->journalEntry, $user, $reason, $date, system: true);
             foreach ($v->allocations as $a) {
                 AuditLog::record('deallocated', $a->invoice, ['voucher' => $v->number, 'amount' => $a->amount], null, $reason);

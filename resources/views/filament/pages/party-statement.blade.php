@@ -19,7 +19,7 @@
                             <td>{{ $r['date'] }}</td>
                             <td><a href="{{ \App\Filament\Admin\Resources\JournalEntryResource::getUrl('view', ['record' => $r['entry_id']]) }}" wire:navigate>{{ $r['number'] }}</a></td>
                             @if($d['branches'])<td>{{ $r['branch'] }}</td>@endif
-                            <td>{{ $r['description'] }}@if(! empty($r['handed_back'])) <x-filament::badge color="danger" class="inline-flex ms-1">{{ __('Returned') }}</x-filament::badge>@endif</td>
+                            <td>{{ $r['description'] }}@if(! empty($r['returned_cheque'])) <x-filament::badge color="danger" class="inline-flex ms-1">{{ __('Returned cheque') }}</x-filament::badge>@endif</td>
                             <td class="n">{{ $m($r['debit']) }}</td><td class="n">{{ $m($r['credit']) }}</td><td class="n">{{ $bal($r['balance']) }}</td>
                         </tr>
                     @endforeach
