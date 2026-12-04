@@ -58,8 +58,8 @@ class ItemCard extends TableReport
         }
         $rows[] = ['class' => 'total', 'cells' => [$this->to, __('Closing balance'), '', '', '', '', '', ['q' => $d['qty']], $d['value'], '']];
 
-        return [['title' => $item->label.' ('.$item->unit.')',
-            'headers' => [__('Date'), __('Description'), __('Warehouse'), __('Entry'), __('In'), __('Out'), __('Value'), __('Balance qty'), __('Balance value'), __('Average cost')],
+        return [['title' => $item->label.' ('.$item->unit.')', 'description' => \App\Support\CostLabel::method($this->company()).' · '.__('Average cost').': '.$item->costLabel(),
+            'headers' => [__('Date'), __('Description'), __('Warehouse'), __('Entry'), __('In'), __('Out'), __('Value').' ('.\App\Support\CostLabel::currency().')', __('Balance qty'), __('Balance value'), __('Average cost').' ('.\App\Support\CostLabel::unitHeading($item->unit).')'],
             'numeric' => [4, 5, 6, 7, 8, 9], 'rows' => $rows]];
     }
 }

@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Opening stock, issue (consumption), warehouse transfer, physical count, landed cost. */
+/** Opening stock, issue (consumption), warehouse transfer, physical count, landed cost, processing loss, disassembly / production. */
 class StockDocument extends Model
 {
     public const TYPES = [
@@ -15,17 +15,21 @@ class StockDocument extends Model
         'issue' => 'صرف مخزني',
         'transfer' => 'تحويل بين المستودعات',
         'count' => 'جرد فعلي وتسوية',
+        'processing' => 'تجهيز وفاقد',
+        'production' => 'تفكيك وإنتاج',
         'landed_cost' => 'تكاليف الشحن والجمارك',
         'closing' => 'تسوية مخزون آخر المدة (جرد دوري)',
     ];
 
-    public const PREFIX = ['opening' => 'OST', 'issue' => 'ISS', 'transfer' => 'STR', 'count' => 'ADJ', 'landed_cost' => 'LC', 'closing' => 'CST'];
+    public const PREFIX = ['opening' => 'OST', 'issue' => 'ISS', 'transfer' => 'STR', 'count' => 'ADJ', 'landed_cost' => 'LC', 'closing' => 'CST', 'processing' => 'PRC', 'production' => 'MFG'];
 
-    public const STATUSES = ['draft' => 'مسودة', 'posted' => 'مرحّل', 'cancelled' => 'ملغى'];
+    public const STATUSES = ['draft' => 'مسودة', 'review' => 'بانتظار الاعتماد', 'posted' => 'مرحّل', 'cancelled' => 'ملغى'];
+
+    public const LOSS_TREATMENTS = ['absorb' => 'تحميل الفاقد على تكلفة الباقي', 'expense' => 'تحميل الفاقد على حساب مصروف'];
 
     protected $guarded = ['id'];
 
-    protected $casts = ['date' => 'date', 'amount' => 'decimal:2'];
+    protected $casts = ['date' => 'date', 'amount' => 'decimal:2', 'reviewed_at' => 'datetime'];
 
     protected static function booted(): void
     {
@@ -49,6 +53,8 @@ class StockDocument extends Model
     public function lines(): HasMany { return $this->hasMany(StockDocumentLine::class)->orderBy('sort')->orderBy('id'); }
     public function journalEntry(): BelongsTo { return $this->belongsTo(JournalEntry::class); }
     public function creator(): BelongsTo { return $this->belongsTo(User::class, 'created_by'); }
+    public function reviewer(): BelongsTo { return $this->belongsTo(User::class, 'reviewed_by'); }
+    public function approver(): BelongsTo { return $this->belongsTo(User::class, 'posted_by'); }
 
     public function getDisplayNumberAttribute(): string { return $this->number ?? __('Draft').' #'.$this->id; }
 }

@@ -640,7 +640,7 @@ class ReportService
             $v = Money::toCents($m->value);
             $qty += $q;
             $val += $v;
-            $rows[] = ['date' => $m->date->toDateString(), 'description' => $m->description, 'warehouse' => $m->warehouse->name, 'entry' => $m->journalEntry,
+            $rows[] = ['date' => $m->date->toDateString(), 'description' => $m->description.($m->lot_id ? ' · '.__('Lot').' '.$m->lot?->lot_no : ''), 'warehouse' => $m->warehouse->name, 'entry' => $m->journalEntry,
                 'in' => max(0, $q), 'out' => max(0, -$q), 'unit_cost' => (float) $m->unit_cost, 'value' => $v, 'qty' => $qty, 'balance_value' => $val, 'avg' => (float) $m->avg_cost_after];
         }
 

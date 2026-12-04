@@ -66,11 +66,18 @@ class ScreensTest extends AccountingTestCase
         $c = $this->company;
         $branch = $c->branches()->orderBy('id')->first()->id;
         $wh = \App\Models\Warehouse::where('company_id', $c->id)->first();
-        $item = \App\Models\Item::create(['company_id' => $c->id, 'code' => 'P00001', 'name_ar' => 'لحم', 'unit' => 'كغ', 'sales_account_id' => $this->acc('4111'), 'inventory_account_id' => $this->acc('1141'), 'cogs_account_id' => $this->acc('5111')]);
+        $item = \App\Models\Item::create(['company_id' => $c->id, 'code' => 'P00001', 'name_ar' => 'لحم', 'unit' => 'كغ', 'sales_account_id' => $this->acc('4111'), 'inventory_account_id' => $this->acc('1141'), 'cogs_account_id' => $this->acc('5111'), 'track_lots' => true, 'shelf_life_days' => 20]);
         $item->units()->create(['name' => 'كرتونة', 'factor' => 10]);
+        \App\Models\StockLevel::create(['company_id' => $c->id, 'item_id' => $item->id, 'warehouse_id' => null, 'min_qty' => 500]);
         $inv = app(\App\Services\Accounting\InventoryService::class);
         $doc = $inv->postDocument($inv->saveDocument(new \App\Models\StockDocument(['company_id' => $c->id, 'branch_id' => $branch, 'type' => 'opening', 'date' => '2026-11-02', 'warehouse_id' => $wh->id, 'counter_account_id' => $this->acc('3111')]),
-            [['item_id' => $item->id, 'quantity' => 100, 'unit_cost' => 20]], $this->entry), $this->accountant);
+            [['item_id' => $item->id, 'quantity' => 100, 'unit_cost' => 20, 'lot_no' => 'LOT-1', 'production_date' => now()->subDays(18)->toDateString()]], $this->entry), $this->accountant);
+        $part = \App\Models\Item::create(['company_id' => $c->id, 'code' => 'P00002', 'name_ar' => 'ناتج', 'unit' => 'كغ', 'sales_account_id' => $this->acc('4111'), 'inventory_account_id' => $this->acc('1141'), 'cogs_account_id' => $this->acc('5111')]);
+        $prod = $inv->postDocument($inv->saveDocument(new \App\Models\StockDocument(['company_id' => $c->id, 'branch_id' => $branch, 'type' => 'production', 'date' => '2026-11-03', 'warehouse_id' => $wh->id]),
+            [['role' => 'input', 'item_id' => $item->id, 'quantity' => 10], ['role' => 'output', 'item_id' => $part->id, 'quantity' => 8]], $this->entry), $this->accountant);
+        $proc = $inv->postDocument($inv->saveDocument(new \App\Models\StockDocument(['company_id' => $c->id, 'branch_id' => $branch, 'type' => 'processing', 'date' => '2026-11-03', 'warehouse_id' => $wh->id, 'loss_treatment' => 'absorb']),
+            [['item_id' => $item->id, 'input_quantity' => 10, 'quantity' => 9]], $this->entry), $this->accountant);
+        $review = $inv->submitCount($inv->saveDocument(new \App\Models\StockDocument(['company_id' => $c->id, 'branch_id' => $branch, 'type' => 'count', 'date' => '2026-11-03', 'warehouse_id' => $wh->id]), [['item_id' => $part->id, 'quantity' => 7]], $this->entry), $this->entry);
         $draftDoc = $inv->saveDocument(new \App\Models\StockDocument(['company_id' => $c->id, 'branch_id' => $branch, 'type' => 'count', 'date' => '2026-11-03', 'warehouse_id' => $wh->id]), [['item_id' => $item->id, 'quantity' => 98]], $this->entry);
         $banking = app(\App\Services\Accounting\BankingService::class);
         $trf = $banking->saveTransfer(new \App\Models\Transfer(['company_id' => $c->id, 'branch_id' => $branch, 'date' => '2026-11-04', 'from_account_id' => $this->acc('1114'), 'to_account_id' => $this->acc('1121'), 'amount' => '100']), $this->entry);
@@ -86,6 +93,11 @@ class ScreensTest extends AccountingTestCase
             Resources\StockDocumentResource::getUrl('index', $t),
             Resources\StockDocumentResource::getUrl('create', $t + ['type' => 'opening']), Resources\StockDocumentResource::getUrl('create', $t + ['type' => 'landed_cost']),
             Resources\StockDocumentResource::getUrl('view', $t + ['record' => $doc]), Resources\StockDocumentResource::getUrl('edit', $t + ['record' => $draftDoc]),
+            Resources\StockDocumentResource::getUrl('view', $t + ['record' => $draftDoc]), Resources\StockDocumentResource::getUrl('view', $t + ['record' => $review]),
+            Resources\StockDocumentResource::getUrl('view', $t + ['record' => $prod]), Resources\StockDocumentResource::getUrl('view', $t + ['record' => $proc]),
+            Resources\StockDocumentResource::getUrl('create', $t + ['type' => 'production']), Resources\StockDocumentResource::getUrl('create', $t + ['type' => 'processing']),
+            Resources\StockDocumentResource::getUrl('create', $t + ['type' => 'count']),
+            Pages\StockLots::getUrl($t), Pages\StockLots::getUrl($t + ['state' => 'alert']), Pages\ReorderReport::getUrl($t), \Filament\Pages\Dashboard::getUrl($t),
             Resources\WarehouseResource::getUrl('index', $t), Resources\CostCenterResource::getUrl('index', $t), Resources\ExchangeRateResource::getUrl('index', $t),
             Resources\AssetCategoryResource::getUrl('index', $t),
             Resources\AssetResource::getUrl('index', $t), Resources\AssetResource::getUrl('create', $t),
@@ -103,6 +115,17 @@ class ScreensTest extends AccountingTestCase
         foreach ($urls as $url) {
             $this->assertSame(200, $this->get($url)->status(), $url);
         }
+        $this->get(Pages\StockLots::getUrl($t))->assertSee('LOT-1')->assertSee(__('Expires in :n days', ['n' => 2]));
+        $this->get(Pages\ReorderReport::getUrl($t))->assertSee('P00001');
+        $this->get(Resources\StockDocumentResource::getUrl('view', $t + ['record' => $review]))->assertSee(__('Approve and post'))->assertSee(__('Under review'));
+        \Filament\Facades\Filament::setTenant($c);
+        $this->assertTrue(\App\Filament\Admin\Widgets\StockAlertsOverview::canView());
+        \Livewire\Livewire::test(\App\Filament\Admin\Widgets\StockAlertsOverview::class)->assertSee(__('Items below minimum'))->assertSee(__('Lots expiring soon'));
+        \Livewire\Livewire::test(Resources\StockDocumentResource\Pages\ViewStockDocument::class, ['record' => $draftDoc->getRouteKey()])
+            ->callAction('fillCount')->callAction('submitCount');
+        $this->assertSame('review', $draftDoc->fresh()->status);
+        \Livewire\Livewire::test(Resources\StockDocumentResource\Pages\ViewStockDocument::class, ['record' => $draftDoc->getRouteKey()])->callAction('post');
+        $this->assertSame('posted', $draftDoc->fresh()->status);
     }
 
     public function test_admin_can_open_role_and_user_edit_forms(): void

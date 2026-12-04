@@ -14,7 +14,8 @@ abstract class EditInvoice extends EditRecord
 {
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        $data['lines'] = $this->record->lines->map(fn ($l) => $l->only(['item_id', 'account_id', 'description', 'quantity', 'unit', 'unit_price', 'tax_code_id', 'warehouse_id', 'cost_center_id']))->all();
+        $data['lines'] = $this->record->lines->map(fn ($l) => $l->only(['item_id', 'account_id', 'description', 'quantity', 'unit', 'unit_price', 'tax_code_id', 'warehouse_id', 'cost_center_id', 'lot_id', 'lot_no'])
+            + ['production_date' => $l->production_date?->toDateString(), 'expiry_date' => $l->expiry_date?->toDateString()])->all();
 
         return $data;
     }

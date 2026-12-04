@@ -22,6 +22,7 @@ class StockMove extends Model
 
     public function item(): BelongsTo { return $this->belongsTo(Item::class); }
     public function warehouse(): BelongsTo { return $this->belongsTo(Warehouse::class); }
+    public function lot(): BelongsTo { return $this->belongsTo(StockLot::class); }
     public function journalEntry(): BelongsTo { return $this->belongsTo(JournalEntry::class); }
     public function source(): MorphTo { return $this->morphTo(); }
 }

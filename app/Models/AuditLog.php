@@ -17,6 +17,7 @@ class AuditLog extends Model
         'reversed' => 'عكس', 'cancelled' => 'إلغاء', 'period_closed' => 'إقفال فترة',
         'period_reopened' => 'إعادة فتح فترة', 'year_closed' => 'إقفال سنة', 'imported' => 'استيراد', 'allocated' => 'تخصيص دفعة', 'deallocated' => 'إلغاء تخصيص', 'einvoice' => 'فوترة إلكترونية', 'credit_limit' => 'تجاوز حد الائتمان', 'amended' => 'تعديل بعد الترحيل',
         'cheque_deposited' => 'إيداع شيك', 'cheque_cleared' => 'صرف شيك', 'cheque_returned' => 'شيك مرتجع', 'cheque_handed_back' => 'تسليم شيك مرتجع للعميل', 'disposed' => 'استبعاد أصل', 'reconciled' => 'اعتماد تسوية بنكية', 'emailed' => 'إرسال بالإيميل', 'receiver_signed' => 'توقيع العميل', 'whatsapp' => 'إرسال واتساب', 'quotation_sent' => 'إرسال عرض سعر', 'converted' => 'تحويل إلى فاتورة',
+        'submitted' => 'إرسال للمراجعة', 'approved' => 'اعتماد وترحيل', 'returned_to_draft' => 'إرجاع إلى مسودة',
     ];
 
     protected $guarded = ['id'];

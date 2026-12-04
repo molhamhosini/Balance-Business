@@ -10,7 +10,7 @@ class InvoiceLine extends Model
 {
     protected $guarded = ['id'];
 
-    protected $casts = ['quantity' => 'decimal:3', 'unit_price' => 'decimal:4', 'net' => 'decimal:2', 'tax' => 'decimal:2', 'total' => 'decimal:2', 'cost' => 'decimal:2', 'unit_factor' => 'decimal:6'];
+    protected $casts = ['quantity' => 'decimal:3', 'unit_price' => 'decimal:4', 'net' => 'decimal:2', 'tax' => 'decimal:2', 'total' => 'decimal:2', 'cost' => 'decimal:2', 'unit_factor' => 'decimal:6', 'production_date' => 'date', 'expiry_date' => 'date'];
 
     protected static function booted(): void
     {
@@ -30,5 +30,13 @@ class InvoiceLine extends Model
     public function taxCode(): BelongsTo { return $this->belongsTo(TaxCode::class); }
     public function item(): BelongsTo { return $this->belongsTo(Item::class); }
     public function warehouse(): BelongsTo { return $this->belongsTo(Warehouse::class); }
+    public function lot(): BelongsTo { return $this->belongsTo(StockLot::class); }
     public function costCenter(): BelongsTo { return $this->belongsTo(CostCenter::class); }
+
+    /** Lot of the first stock move written for this line (where a sale took its stock from). */
+    public function moveLotId(): ?int
+    {
+        return StockMove::where('source_type', (new Invoice)->getMorphClass())->where('source_id', $this->invoice_id)
+            ->where('item_id', $this->item_id)->whereNotNull('lot_id')->orderBy('id')->value('lot_id');
+    }
 }
