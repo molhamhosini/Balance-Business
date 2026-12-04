@@ -89,6 +89,8 @@ class Phase3Test extends AccountingTestCase
         $this->assertSame('150.000', $item->qty_on_hand);
         $this->assertSame('22.000000', $item->avg_cost); // (2000 + 1300) / 150
         $this->assertSame('3300.00', $item->stock_value);
+        $sb = collect(app(ReportService::class)->stockBalances($this->company, '2026-11-30')['rows'])->firstWhere('item_id', $item->id);
+        $this->assertSame(2200.0, (float) $sb['avg'], 'stock balances: 22.00 AED per unit, in fils');
 
         $sale = $this->sale($this->party('customer'), [['item_id' => $item->id, 'quantity' => '30', 'unit_price' => '40']]);
         $lines = $sale->journalEntry->lines->keyBy(fn ($l) => $l->account->code);

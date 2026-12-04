@@ -619,7 +619,7 @@ class ReportService
             if ($milli === 0 && $value === 0) {
                 continue;
             }
-            $rows[] = ['item_id' => $r->item_id, 'code' => $r->code, 'name' => $r->name_ar, 'unit' => $r->unit, 'qty' => $milli, 'value' => $value, 'avg' => $milli ? $value * 10 / $milli : 0, 'last_move' => $r->last_move];
+            $rows[] = ['item_id' => $r->item_id, 'code' => $r->code, 'name' => $r->name_ar, 'unit' => $r->unit, 'qty' => $milli, 'value' => $value, 'avg' => $milli ? $value * 1000 / $milli : 0, 'last_move' => $r->last_move]; // avg: fils per base unit
             $total += $value;
         }
 
