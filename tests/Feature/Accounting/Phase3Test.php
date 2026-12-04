@@ -43,6 +43,9 @@ class Phase3Test extends AccountingTestCase
     private function doc(string $type, array $lines, array $a = []): StockDocument
     {
         $d = $this->inv()->saveDocument(new StockDocument($a + ['company_id' => $this->company->id, 'branch_id' => $this->branchId(), 'type' => $type, 'date' => '2026-11-03', 'warehouse_id' => $this->wh()->id]), $lines, $this->entry);
+        if ($type === 'count') {
+            $d = $this->inv()->submitCount($d, $this->entry);
+        }
 
         return $this->inv()->postDocument($d, $this->accountant);
     }
@@ -57,6 +60,29 @@ class Phase3Test extends AccountingTestCase
         return $this->invoices()->post($this->invoices()->saveDraft(new Invoice($a + ['company_id' => $this->company->id, 'branch_id' => $this->branchId(), 'kind' => 'sale', 'payment' => 'credit', 'party_id' => $c->id, 'date' => '2026-11-06']), $lines, $this->entry), $this->accountant);
     }
 
+    public function test_item_bought_by_carton_and_sold_by_kg(): void
+    {
+        $item = $this->item();
+        $item->units()->create(['name' => 'كرتون', 'factor' => 10]);
+        $item->forceFill(['purchase_unit' => 'كرتون', 'sale_unit' => $item->unit, 'sale_price' => '30'])->save();
+        $item->refresh();
+        $this->assertSame('كرتون', $item->defaultUnit(false));
+        $this->assertSame($item->unit, $item->defaultUnit(true));
+        $this->assertSame(300.0, $item->salePriceFor('كرتون'));
+        $this->assertSame(30.0, $item->salePriceFor($item->unit));
+
+        // 5 cartons bought = 50 kg in stock; selling 12 kg leaves 38 kg.
+        $this->bill($this->party('supplier'), [['item_id' => $item->id, 'quantity' => '5', 'unit' => 'كرتون', 'unit_price' => '200', 'tax_code_id' => $this->tax('SR')]]);
+        $this->assertSame('50.000', $item->fresh()->qty_on_hand);
+        $this->assertSame('20.000000', $item->fresh()->avg_cost);
+        $this->sale($this->party('customer'), [['item_id' => $item->id, 'quantity' => '12', 'unit' => $item->unit, 'unit_price' => '30']]);
+        $this->assertSame('38.000', $item->fresh()->qty_on_hand);
+
+        // A unit removed from the card falls back to the base unit.
+        $item->forceFill(['purchase_unit' => 'صندوق'])->save();
+        $this->assertSame($item->unit, $item->fresh()->defaultUnit(false));
+    }
+
     public function test_weighted_average_cost_and_sale_posts_cogs(): void
     {
         $item = $this->item();
@@ -66,6 +92,8 @@ class Phase3Test extends AccountingTestCase
         $this->assertSame('150.000', $item->qty_on_hand);
         $this->assertSame('22.000000', $item->avg_cost); // (2000 + 1300) / 150
         $this->assertSame('3300.00', $item->stock_value);
+        $sb = collect(app(ReportService::class)->stockBalances($this->company, '2026-11-30')['rows'])->firstWhere('item_id', $item->id);
+        $this->assertSame(2200.0, (float) $sb['avg'], 'stock balances: 22.00 AED per unit, in fils');
 
         $sale = $this->sale($this->party('customer'), [['item_id' => $item->id, 'quantity' => '30', 'unit_price' => '40']]);
         $lines = $sale->journalEntry->lines->keyBy(fn ($l) => $l->account->code);
@@ -395,6 +423,32 @@ class Phase3Test extends AccountingTestCase
         $this->assertSame(1, Voucher::where('cheque_number', '7001')->count());
     }
 
+    public function test_cheque_image_can_be_attached_and_opened_by_company_users_only(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $this->postedOpening();
+        $c = $this->party('customer');
+        $this->actingAs($this->chief);
+        \Filament\Facades\Filament::setTenant($this->company);
+        \Livewire\Livewire::test(\App\Filament\Admin\Resources\ChequeResource\Pages\ListCheques::class)
+            ->callAction('newReceived', ['cash_account_id' => $this->acc('1121'), 'party_id' => $c->id, 'amount' => '250', 'cheque_number' => '7101', 'date' => '2026-11-12'])
+            ->assertHasNoActionErrors();
+        $v = Voucher::where('cheque_number', '7101')->sole();
+        $this->assertNull($v->cheque_image_path);
+
+        // Attach later, also on a posted cheque.
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+        \Illuminate\Support\Facades\Storage::disk('local')->put('cheques/'.$this->company->id.'/c.png', $png);
+        \Livewire\Livewire::test(\App\Filament\Admin\Resources\ChequeResource\Pages\ListCheques::class)
+            ->assertTableActionVisible('chequeImage', $v);
+        $v->forceFill(['cheque_image_path' => 'cheques/'.$this->company->id.'/c.png'])->save();
+
+        $this->get(route('cheque.image', $v))->assertOk()->assertHeader('Content-Type', 'image/png');
+        $outsider = \App\Models\User::factory()->create();
+        $outsider->assignRole('chief_accountant');
+        $this->actingAs($outsider)->get(route('cheque.image', $v))->assertForbidden();
+    }
+
     public function test_cheque_received_deposited_then_returned_reopens_invoice(): void
     {
         $this->postedOpening();
@@ -415,6 +469,48 @@ class Phase3Test extends AccountingTestCase
         $this->assertSame('not_paid', $sale->fresh()->paymentState());
         $sums = app(ReportService::class)->sums($this->company, null, '2026-11-30');
         $this->assertSame(0, ($sums[$this->acc('1119')]['d'] ?? 0) - ($sums[$this->acc('1119')]['c'] ?? 0));
+    }
+
+    public function test_returned_cheque_redeposited_or_handed_back_to_customer(): void
+    {
+        $this->postedOpening();
+        $c = $this->party('customer');
+        $sale = $this->sale($c, [['account_id' => $this->acc('4111'), 'description' => 'x', 'quantity' => 1, 'unit_price' => '1000']]);
+        $v = $this->invoices()->registerPayment($sale, ['date' => '2026-11-07', 'cash_account_id' => $this->acc('1121'), 'amount' => '1050', 'payment_method' => 'cheque', 'cheque_number' => '000555'], $this->entry, $this->vouchers());
+        $v = $this->vouchers()->post($v, $this->accountant);
+        $b = app(BankingService::class);
+        $v = $b->chequeAction($v, 'deposit', $this->accountant, '2026-11-08', $this->acc('1121'));
+        $v = $b->chequeAction($v, 'return', $this->accountant, '2026-11-10', null, 'insufficient funds');
+        $this->assertSame(105000, $c->balance());
+
+        // Deposited again: the customer is credited and the bank debited once more.
+        $v = $b->chequeAction($v, 'redeposit', $this->accountant, '2026-11-12', $this->acc('1121'));
+        $this->assertSame('deposited', $v->cheque_status);
+        $this->assertSame(0, $c->balance());
+        $this->assertSame('1050.00', $v->chequeEntry->lines->firstWhere('account_id', $this->acc('1121'))->debit);
+
+        // Bounced again, then handed back: no new entry, the customer owes the invoice again.
+        $v = $b->chequeAction($v, 'return', $this->accountant, '2026-11-14', null, 'insufficient funds');
+        $entries = \App\Models\JournalEntry::count();
+        $v = $b->chequeAction($v, 'hand_back', $this->accountant, '2026-11-15', null, 'given to the customer');
+        $this->assertSame('handed_back', $v->cheque_status);
+        $this->assertSame($entries, \App\Models\JournalEntry::count());
+        $this->assertSame(105000, $c->balance());
+
+        // Statement: the invoice line and ONE cheque line marked handed back with no amount.
+        $st = app(ReportService::class)->partyStatement($c, '2026-11-01', '2026-11-30');
+        $cheque = collect($st['rows'])->where('handed_back', true);
+        $this->assertCount(1, $cheque);
+        $this->assertSame([0, 0], [$cheque->first()['debit'], $cheque->first()['credit']]);
+        $this->assertCount(2, $st['rows']);
+        $this->assertSame(105000, $st['closing']);
+
+        // A period that cuts the cheque's lines keeps them as they are, so the balance stays right.
+        $part = app(ReportService::class)->partyStatement($c, '2026-11-01', '2026-11-11');
+        $this->assertCount(0, collect($part['rows'])->where('handed_back', true));
+
+        $this->expectException(\App\Exceptions\AccountingException::class);
+        $b->chequeAction($v, 'redeposit', $this->accountant, '2026-11-16', $this->acc('1121'));
     }
 
     public function test_bank_statement_file_with_bank_formatting(): void

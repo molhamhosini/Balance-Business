@@ -10,6 +10,7 @@ use App\Models\Voucher;
 use App\Services\Accounting\BankingService;
 use App\Support\Perm;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -46,13 +47,14 @@ class ChequeResource extends Resource
 
     public static function table(Table $table): Table
     {
-        $act = fn (string $name, string $label, string $icon, string $color, array $from, bool $needsBank, bool $needsReason) => Tables\Actions\Action::make($name)->label($label)->icon($icon)->color($color)
-            ->visible(fn (Voucher $record) => in_array($record->cheque_status, $from, true) && auth()->user()->can(Perm::BANKING_MANAGE))
+        $act = fn (string $name, string $label, string $icon, string $color, array $from, bool $needsBank, bool $needsReason, ?string $onlyType = null, bool $optionalNote = false) => Tables\Actions\Action::make($name)->label($label)->icon($icon)->color($color)
+            ->visible(fn (Voucher $record) => in_array($record->cheque_status, $from, true) && ($onlyType === null || $record->type === $onlyType) && auth()->user()->can(Perm::BANKING_MANAGE))
             ->form(array_values(array_filter([
                 Forms\Components\DatePicker::make('date')->label(__('Date'))->default(now())->required()->native(false)->displayFormat('Y-m-d'),
                 $needsBank ? Forms\Components\Select::make('bank')->label(__('Bank account'))->options(fn () => Options::postableAccounts(fn ($q) => $q->where('is_bank', true)))
                     ->default(fn (Voucher $record) => $record->cashAccount?->is_bank ? $record->cash_account_id : null)->required() : null,
                 $needsReason ? Forms\Components\TextInput::make('reason')->label(__('Reason'))->required() : null,
+                $optionalNote ? Forms\Components\TextInput::make('reason')->label(__('Note')) : null,
             ])))
             ->action(fn (Voucher $record, array $data) => static::attempt(fn () => app(BankingService::class)->chequeAction($record, $name, auth()->user(), $data['date'], isset($data['bank']) ? (int) $data['bank'] : null, $data['reason'] ?? null), __('Saved')));
 
@@ -68,7 +70,9 @@ class ChequeResource extends Resource
                 Tables\Columns\TextColumn::make('total')->label(__('Amount'))->numeric(2, locale: 'en')->alignEnd()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('')->numeric(2, locale: 'en')),
                 Tables\Columns\TextColumn::make('cheque_status')->label(__('Status'))->badge()->formatStateUsing(fn ($state) => __(Voucher::CHEQUE_STATUSES[$state] ?? $state))
-                    ->color(fn ($state) => match ($state) { 'deposited', 'cleared' => 'success', 'returned' => 'danger', default => 'warning' }),
+                    ->color(fn ($state) => match ($state) { 'deposited', 'cleared' => 'success', 'returned' => 'danger', 'handed_back' => 'gray', default => 'warning' }),
+                Tables\Columns\IconColumn::make('cheque_image_path')->label(__('Image'))->icon(fn ($state) => $state ? 'heroicon-o-photo' : null)->color('primary')
+                    ->url(fn (Voucher $record) => $record->cheque_image_path ? route('cheque.image', $record) : null, true)->tooltip(__('Open the cheque image')),
                 Tables\Columns\TextColumn::make('number')->label(__('Voucher'))->url(fn (Voucher $record) => VoucherResource::getUrl('view', ['record' => $record]))->color('primary'),
             ])
             ->filters([
@@ -80,6 +84,20 @@ class ChequeResource extends Resource
                 $act('deposit', __('Deposit'), 'heroicon-o-building-library', 'success', ['in_box'], true, false),
                 $act('clear', __('Cleared by bank'), 'heroicon-o-check-badge', 'success', ['issued'], true, false),
                 $act('return', __('Returned'), 'heroicon-o-arrow-uturn-left', 'danger', ['in_box', 'deposited', 'issued'], false, true),
+                $act('redeposit', __('Deposit again'), 'heroicon-o-arrow-path', 'success', ['returned'], true, false, 'receipt'),
+                $act('hand_back', __('Handed back to customer'), 'heroicon-o-hand-raised', 'gray', ['returned'], false, false, 'receipt', true),
+                // The image is not part of the accounting record, so it can be added or replaced on a posted cheque too.
+                Tables\Actions\Action::make('chequeImage')->label(fn (Voucher $record) => $record->cheque_image_path ? __('Replace image') : __('Attach image'))
+                    ->icon('heroicon-o-paper-clip')->color('gray')
+                    ->visible(fn () => auth()->user()->can(Perm::VOUCHERS_DRAFT))
+                    ->fillForm(fn (Voucher $record) => ['cheque_image_path' => $record->cheque_image_path])
+                    ->form([VoucherResource::chequeImageField()])
+                    ->action(function (Voucher $record, array $data) {
+                        $before = $record->cheque_image_path;
+                        $record->forceFill(['cheque_image_path' => $data['cheque_image_path'] ?? null])->save();
+                        \App\Models\AuditLog::record('updated', $record, ['cheque_image_path' => $before], ['cheque_image_path' => $record->cheque_image_path], __('Cheque image'));
+                        Notification::make()->success()->title(__('Saved'))->send();
+                    }),
             ]);
     }
 

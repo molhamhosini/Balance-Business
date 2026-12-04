@@ -185,6 +185,23 @@ class InvoicingTest extends AccountingTestCase
         $this->assertSame(0, $vat['14']['vat']);
     }
 
+    public function test_vat_return_box_14_is_positive_and_says_refundable_when_input_exceeds_output(): void
+    {
+        $s = $this->party('supplier');
+        $this->invoices()->post($this->invoice('purchase', $s, [$this->line('6111', '1', '1000', 'SR')], ['supplier_invoice_number' => 'P-1']), $this->accountant);
+        $vat = app(ReportService::class)->vat201($this->company, '2026-11-01', '2026-11-30');
+        $this->assertSame(5000, $vat['14']['vat']);
+        $this->assertTrue($vat['14']['refundable']);
+        $this->assertSame(ReportService::VAT_REFUNDABLE_LABEL, ReportService::vat201Labels($vat)['14']);
+
+        $c = $this->party('customer');
+        $this->invoices()->post($this->invoice('sale', $c, [$this->line('4111', '1', '3000', 'SR')]), $this->accountant);
+        $vat = app(ReportService::class)->vat201($this->company, '2026-11-01', '2026-11-30');
+        $this->assertSame(10000, $vat['14']['vat']);
+        $this->assertFalse($vat['14']['refundable']);
+        $this->assertSame(ReportService::VAT201_LABELS['14'], ReportService::vat201Labels($vat)['14']);
+    }
+
     public function test_trade_license_expiry_is_flagged_everywhere(): void
     {
         $expired = $this->party('customer', ['is_company' => true, 'license_number' => 'CN-123', 'license_expiry_date' => now()->subDays(3)->toDateString()]);

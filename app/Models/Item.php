@@ -14,11 +14,13 @@ class Item extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['sale_price' => 'decimal:4', 'qty_on_hand' => 'decimal:3', 'avg_cost' => 'decimal:6', 'stock_value' => 'decimal:2', 'is_active' => 'boolean'];
+    protected $casts = ['sale_price' => 'decimal:4', 'qty_on_hand' => 'decimal:3', 'avg_cost' => 'decimal:6', 'stock_value' => 'decimal:2', 'is_active' => 'boolean', 'track_lots' => 'boolean'];
 
     public function company(): BelongsTo { return $this->belongsTo(Company::class); }
     public function units(): HasMany { return $this->hasMany(ItemUnit::class); }
     public function moves(): HasMany { return $this->hasMany(StockMove::class); }
+    public function lots(): HasMany { return $this->hasMany(StockLot::class); }
+    public function stockLevels(): HasMany { return $this->hasMany(StockLevel::class); }
     public function taxCode(): BelongsTo { return $this->belongsTo(TaxCode::class); }
     public function inventoryAccount(): BelongsTo { return $this->belongsTo(Account::class, 'inventory_account_id'); }
     public function cogsAccount(): BelongsTo { return $this->belongsTo(Account::class, 'cogs_account_id'); }
@@ -26,6 +28,14 @@ class Item extends Model
     public function purchaseAccount(): BelongsTo { return $this->belongsTo(Account::class, 'purchase_account_id'); }
 
     public function isStock(): bool { return $this->type === 'stock'; }
+
+    public function tracksLots(): bool { return $this->isStock() && $this->track_lots; }
+
+    /** Cost per base unit with currency, e.g. "550.0000 AED/kg". */
+    public function costLabel(float|string|null $aed = null): string
+    {
+        return \App\Support\CostLabel::perUnit($aed ?? $this->avg_cost, $this->unit, $this->company?->base_currency);
+    }
 
     public function getNameAttribute(): string { return app()->getLocale() === 'en' && $this->name_en ? $this->name_en : $this->name_ar; }
     public function getLabelAttribute(): string { return $this->code.' — '.$this->name; }
@@ -44,6 +54,28 @@ class Item extends Model
         }
 
         return (string) ($this->units->firstWhere('name', $unit)?->factor ?? 1);
+    }
+
+    /** Unit proposed on a new sales or purchase line (falls back to the base unit). */
+    public function defaultUnit(bool $sale): string
+    {
+        $u = $sale ? $this->sale_unit : $this->purchase_unit;
+
+        return $u && ($u === $this->unit || $this->units->contains('name', $u)) ? $u : $this->unit;
+    }
+
+    /** Sale price of one unit: the unit's own price when set, else the base price × factor. */
+    public function salePriceFor(string $unit): float
+    {
+        if ($unit === $this->unit) {
+            return (float) $this->sale_price;
+        }
+        $u = $this->units->firstWhere('name', $unit);
+        if ($u && (float) $u->sale_price) {
+            return (float) $u->sale_price;
+        }
+
+        return round((float) $this->sale_price * (float) $this->factorOf($unit), 4);
     }
 
     public static function nextCode(int $companyId): string

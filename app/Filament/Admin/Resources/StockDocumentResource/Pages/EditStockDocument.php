@@ -17,7 +17,8 @@ class EditStockDocument extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        $data['lines'] = $this->record->lines->map(fn ($l) => $l->only(['item_id', 'quantity', 'unit_cost', 'invoice_id']))->all();
+        $data['lines'] = $this->record->lines->map(fn ($l) => $l->only(['item_id', 'quantity', 'unit_cost', 'invoice_id', 'role', 'lot_id', 'lot_no', 'input_quantity', 'cost_share'])
+            + ['production_date' => $l->production_date?->toDateString(), 'expiry_date' => $l->expiry_date?->toDateString()])->all();
         $data['date'] = $this->record->date->toDateString();
 
         return $data;

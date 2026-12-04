@@ -78,6 +78,15 @@ Route::middleware(['web', 'auth', '2fa'])->group(function () {
         return \App\Support\Security\SafeFile::serve($disk, $note->file_path, $note->file_name, $note->isImage());
     })->name('note.file');
 
+    Route::get('/cheques/{voucher}/image', function (\App\Models\Voucher $voucher) {
+        abort_unless(auth()->user()->canAccessTenant($voucher->company) && auth()->user()->can(\App\Support\Perm::VOUCHERS_VIEW), 403);
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($voucher->cheque_image_path && $disk->exists($voucher->cheque_image_path), 404);
+        $ext = pathinfo($voucher->cheque_image_path, PATHINFO_EXTENSION);
+
+        return \App\Support\Security\SafeFile::serve($disk, $voucher->cheque_image_path, 'cheque-'.$voucher->cheque_number.'.'.$ext, true);
+    })->name('cheque.image');
+
     Route::get('/invoices/{invoice}/print', function (\App\Models\Invoice $invoice) {
         abort_unless(auth()->user()->canAccessTenant($invoice->company) && auth()->user()->can(\App\Support\Perm::INVOICES_VIEW), 403);
 

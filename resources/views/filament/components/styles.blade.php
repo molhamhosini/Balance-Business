@@ -37,7 +37,7 @@
 .dark .bb-report th,.dark .bb-report td{border-color:rgb(51 65 85)}
 .dark .bb-report tr.head td{background:rgb(4 47 46)}
 .bb-scroll{overflow-x:auto}
-.bb-ok{color:rgb(5 150 105);font-weight:700}.bb-bad{color:rgb(225 29 72);font-weight:700}
+.bb-ok{color:rgb(5 150 105);font-weight:700}.bb-bad{color:rgb(225 29 72);font-weight:700}.bb-warn{color:rgb(217 119 6);font-weight:700}
 /* Denser lists, closer to a classic ERP */
 .fi-ta-text{padding-top:.45rem!important;padding-bottom:.45rem!important}
 .fi-ta-header-cell{padding-top:.6rem!important;padding-bottom:.6rem!important}

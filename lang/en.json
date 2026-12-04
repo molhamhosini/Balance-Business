@@ -269,5 +269,13 @@
     "إيقاف التحقق بخطوتين": "Two-step turned off",
     "إعادة ضبط التحقق بخطوتين من المدير": "Two-step reset by admin",
     "استخدام رمز استرداد": "Recovery code used",
-    "تغيير كلمة المرور": "Password changed"
+    "تغيير كلمة المرور": "Password changed",
+    "تجهيز وفاقد": "Processing & loss",
+    "تفكيك وإنتاج": "Disassembly & production",
+    "بانتظار الاعتماد": "Under review",
+    "تحميل الفاقد على تكلفة الباقي": "Absorb the loss into the cost of what is left",
+    "تحميل الفاقد على حساب مصروف": "Charge the loss to an expense account",
+    "إرسال للمراجعة": "Sent for review",
+    "اعتماد وترحيل": "Approved and posted",
+    "إرجاع إلى مسودة": "Back to draft"
 }

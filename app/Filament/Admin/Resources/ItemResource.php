@@ -78,19 +78,45 @@ class ItemResource extends Resource
                     Forms\Components\TextInput::make('factor')->label(__('Base units per unit'))->numeric()->minValue(0.001)->required(),
                     Forms\Components\TextInput::make('barcode')->label(__('Barcode')),
                     Forms\Components\TextInput::make('sale_price')->label(__('Sale price'))->numeric(),
+                ])->live(onBlur: true),
+                Forms\Components\Grid::make(2)->schema([
+                    Forms\Components\Select::make('purchase_unit')->label(__('Purchase unit'))->options(fn (Get $get) => static::unitOptions($get))
+                        ->placeholder(__('Base unit'))->helperText(__('Proposed on purchase invoices, e.g. carton.')),
+                    Forms\Components\Select::make('sale_unit')->label(__('Sale unit'))->options(fn (Get $get) => static::unitOptions($get))
+                        ->placeholder(__('Base unit'))->helperText(__('Proposed on sales invoices, e.g. kg.')),
                 ]),
             ]),
+            Forms\Components\Section::make(__('Lots and expiry'))->description(__('Keep stock by lot / batch with production (or receipt) and expiry dates, warn before expiry and issue the earliest expiry first.'))
+                ->visible(fn (Get $get) => $get('type') === 'stock')->collapsible()->columns(3)->schema([
+                    Forms\Components\Toggle::make('track_lots')->label(__('Track lots and expiry'))->live()->inline(false),
+                    Forms\Components\TextInput::make('shelf_life_days')->label(__('Shelf life (days)'))->numeric()->minValue(1)->visible(fn (Get $get) => $get('track_lots'))
+                        ->helperText(__('Expiry = production date + these days, when no expiry date is entered.')),
+                    Forms\Components\TextInput::make('expiry_alert_days')->label(__('Warn before expiry (days)'))->numeric()->minValue(0)->visible(fn (Get $get) => $get('track_lots'))
+                        ->placeholder((string) \App\Models\StockLot::DEFAULT_ALERT_DAYS),
+                ]),
+            Forms\Components\Section::make(__('Minimum and reorder levels'))->description(__('In the base unit. When the stock falls to the minimum, the item appears in the reorder report with a suggested quantity up to the maximum.'))
+                ->visible(fn (Get $get) => $get('type') === 'stock')->collapsible()->schema([
+                    Forms\Components\Repeater::make('stockLevels')->relationship()->hiddenLabel()->columns(3)->defaultItems(0)->addActionLabel(__('Add level'))
+                        ->mutateRelationshipDataBeforeCreateUsing(fn (array $data) => $data + ['company_id' => Options::companyId()])
+                        ->schema([
+                            Forms\Components\Select::make('warehouse_id')->label(__('Warehouse'))->options(fn () => Options::warehouses())->placeholder(__('All warehouses')),
+                            Forms\Components\TextInput::make('min_qty')->label(__('Minimum (reorder point)'))->numeric()->minValue(0)->required(),
+                            Forms\Components\TextInput::make('max_qty')->label(__('Maximum (order up to)'))->numeric()->minValue(0)->gte('min_qty')
+                                ->placeholder(__('Twice the minimum')),
+                        ]),
+                ]),
         ]);
     }
 
     public static function infolist(Infolist $infolist): Infolist
     {
         return $infolist->schema([
-            Infolists\Components\ViewEntry::make('smart')->hiddenLabel()->view('filament.components.smart-buttons')->state(fn (Item $record) => $record->isStock() ? [
+            Infolists\Components\ViewEntry::make('smart')->hiddenLabel()->view('filament.components.smart-buttons')->state(fn (Item $record) => $record->isStock() ? array_values(array_filter([
                 ['icon' => 'heroicon-o-cube', 'label' => __('On hand').' ('.$record->unit.')', 'value' => number_format((float) $record->qty_on_hand, 3), 'url' => ItemCard::getUrl(['item' => $record->id])],
                 ['icon' => 'heroicon-o-banknotes', 'label' => __('Stock value'), 'value' => Money::format($record->stock_value), 'url' => ItemCard::getUrl(['item' => $record->id])],
-                ['icon' => 'heroicon-o-scale', 'label' => __('Average cost'), 'value' => number_format((float) $record->avg_cost, 4), 'url' => ItemCard::getUrl(['item' => $record->id])],
-            ] : []),
+                ['icon' => 'heroicon-o-scale', 'label' => __('Average cost'), 'value' => $record->costLabel(), 'url' => ItemCard::getUrl(['item' => $record->id])],
+                $record->tracksLots() ? ['icon' => 'heroicon-o-calendar-days', 'label' => __('Lots'), 'value' => (string) app(\App\Services\Accounting\InventoryService::class)->lotBalances($record)->count(), 'url' => \App\Filament\Admin\Pages\StockLots::getUrl(['item' => $record->id])] : null,
+            ])) : []),
             Infolists\Components\Section::make(fn (Item $record) => $record->label)->columns(4)->schema([
                 Infolists\Components\TextEntry::make('type')->label(__('Type'))->badge()->formatStateUsing(fn ($state) => __(Item::TYPES[$state])),
                 Infolists\Components\TextEntry::make('unit')->label(__('Base unit')),
@@ -101,6 +127,17 @@ class ItemResource extends Resource
                 Infolists\Components\TextEntry::make('inventoryAccount.label')->label(__('Inventory account'))->placeholder('—')->visible(fn (Item $record) => $record->isStock()),
                 Infolists\Components\TextEntry::make('cogsAccount.label')->label(__('Cost of sales account'))->placeholder('—')->visible(fn (Item $record) => $record->isStock()),
                 Infolists\Components\TextEntry::make('purchaseAccount.label')->label(__('Purchase / expense account'))->placeholder('—')->visible(fn (Item $record) => ! $record->isStock()),
+                Infolists\Components\TextEntry::make('purchase_unit')->label(__('Purchase unit'))->placeholder(fn (Item $record) => $record->unit),
+                Infolists\Components\TextEntry::make('sale_unit')->label(__('Sale unit'))->placeholder(fn (Item $record) => $record->unit),
+                Infolists\Components\TextEntry::make('valuation')->label(__('Valuation method'))->visible(fn (Item $record) => $record->isStock())
+                    ->state(fn (Item $record) => \App\Support\CostLabel::method($record->company)),
+                Infolists\Components\TextEntry::make('lots_info')->label(__('Lots and expiry'))->visible(fn (Item $record) => $record->isStock())
+                    ->state(fn (Item $record) => $record->track_lots
+                        ? __('Tracked').($record->shelf_life_days ? ' · '.__('Shelf life :n days', ['n' => $record->shelf_life_days]) : '').' · '.__('Warn :n days before expiry', ['n' => $record->expiry_alert_days ?? \App\Models\StockLot::DEFAULT_ALERT_DAYS])
+                        : __('Not tracked')),
+                Infolists\Components\TextEntry::make('levels_info')->label(__('Minimum and reorder levels'))->visible(fn (Item $record) => $record->isStock())->columnSpan(2)->placeholder('—')
+                    ->state(fn (Item $record) => $record->stockLevels()->with('warehouse')->get()->map(fn ($l) => ($l->warehouse?->name ?? __('All warehouses')).': '.__('min').' '.rtrim(rtrim((string) $l->min_qty, '0'), '.')
+                        .($l->max_qty !== null ? ' · '.__('max').' '.rtrim(rtrim((string) $l->max_qty, '0'), '.') : '').' '.$record->unit)->implode(' — ')),
                 Infolists\Components\TextEntry::make('units_list')->label(__('Other units'))->columnSpanFull()->placeholder('—')
                     ->state(fn (Item $record) => $record->units->map(fn ($u) => $u->name.' = '.rtrim(rtrim((string) $u->factor, '0'), '.').' '.$record->unit)->implode(' · ')),
             ]),
@@ -121,6 +158,14 @@ class ItemResource extends Resource
         ]);
     }
 
+    /** Base unit plus the other units being edited, by name. */
+    public static function unitOptions(Get $get): array
+    {
+        $names = collect($get('units') ?? [])->pluck('name')->filter()->prepend($get('unit'))->filter()->unique()->values();
+
+        return $names->mapWithKeys(fn ($n) => [$n => $n])->all();
+    }
+
     public static function table(Table $table): Table
     {
         return $table->defaultSort('code')->columns([
@@ -131,8 +176,9 @@ class ItemResource extends Resource
             Tables\Columns\TextColumn::make('sale_price')->label(__('Sale price'))->numeric(2, locale: 'en')->alignEnd(),
             Tables\Columns\TextColumn::make('qty_on_hand')->label(__('On hand'))->numeric(3, locale: 'en')->alignEnd()->sortable()
                 ->color(fn ($state) => (float) $state < 0 ? 'danger' : null),
-            Tables\Columns\TextColumn::make('avg_cost')->label(__('Average cost'))->numeric(4, locale: 'en')->alignEnd()->toggleable(),
-            Tables\Columns\TextColumn::make('stock_value')->label(__('Stock value'))->numeric(2, locale: 'en')->alignEnd()
+            Tables\Columns\TextColumn::make('avg_cost')->label(__('Average cost'))->alignEnd()->toggleable()
+                ->formatStateUsing(fn (Item $record) => $record->isStock() ? $record->costLabel() : '—'),
+            Tables\Columns\TextColumn::make('stock_value')->label(fn () => __('Stock value').' ('.\App\Support\CostLabel::currency().')')->numeric(2, locale: 'en')->alignEnd()
                 ->summarize(Tables\Columns\Summarizers\Sum::make()->label('')->numeric(2, locale: 'en')),
             Tables\Columns\IconColumn::make('is_active')->label(__('Active'))->boolean()->toggleable(isToggledHiddenByDefault: true),
         ])->filters([
