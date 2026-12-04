@@ -43,6 +43,9 @@ class Phase3Test extends AccountingTestCase
     private function doc(string $type, array $lines, array $a = []): StockDocument
     {
         $d = $this->inv()->saveDocument(new StockDocument($a + ['company_id' => $this->company->id, 'branch_id' => $this->branchId(), 'type' => $type, 'date' => '2026-11-03', 'warehouse_id' => $this->wh()->id]), $lines, $this->entry);
+        if ($type === 'count') {
+            $d = $this->inv()->submitCount($d, $this->entry);
+        }
 
         return $this->inv()->postDocument($d, $this->accountant);
     }

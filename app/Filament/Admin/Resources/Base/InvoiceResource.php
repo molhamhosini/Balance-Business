@@ -192,7 +192,25 @@ abstract class InvoiceResource extends Resource
                             ->default(fn (Get $get) => ($get('../../party_id') ? Party::whereKey($get('../../party_id'))->value('tax_code_id') : null)
                                 ?? TaxCode::where('company_id', Options::companyId())->where('code', 'SR')->value('id')),
                         Forms\Components\Select::make('warehouse_id')->label(__('Warehouse'))->options(fn () => Options::warehouses())->columnSpan(3)
-                            ->visible(fn (Get $get) => static::lineItem($get)?->isStock() ?? false)->placeholder(__('Branch warehouse')),
+                            ->visible(fn (Get $get) => static::lineItem($get)?->isStock() ?? false)->placeholder(__('Branch warehouse'))->live(),
+                        // lots / batches: chosen on sales (empty = earliest expiry first), entered on purchases
+                        Forms\Components\Select::make('lot_id')->label(__('Lot / batch'))->columnSpan(4)
+                            ->visible(fn (Get $get) => $sale && (static::lineItem($get)?->tracksLots() ?? false))
+                            ->options(fn (Get $get) => \App\Services\Accounting\StockAlerts::lotOptions(static::lineItem($get), $get('warehouse_id') ? (int) $get('warehouse_id') : null))
+                            ->placeholder(__('Automatic: earliest expiry first'))
+                            ->helperText(function (Get $get) {
+                                $first = array_key_first(\App\Services\Accounting\StockAlerts::lotOptions(static::lineItem($get), $get('warehouse_id') ? (int) $get('warehouse_id') : null));
+
+                                return $first && ! $get('lot_id') ? __('Suggested').': '.\App\Models\StockLot::find($first)?->label : null;
+                            }),
+                        Forms\Components\TextInput::make('lot_no')->label(__('Lot / batch no.'))->maxLength(60)->columnSpan(3)
+                            ->visible(fn (Get $get) => ! $sale && (static::lineItem($get)?->tracksLots() ?? false))->placeholder(__('Automatic: supplier invoice no.')),
+                        Forms\Components\DatePicker::make('production_date')->label(__('Production / receipt date'))->native(false)->displayFormat('Y-m-d')->columnSpan(3)
+                            ->visible(fn (Get $get) => ! $sale && (static::lineItem($get)?->tracksLots() ?? false))->placeholder(__('Invoice date')),
+                        Forms\Components\DatePicker::make('expiry_date')->label(__('Expiry date'))->native(false)->displayFormat('Y-m-d')->columnSpan(3)
+                            ->visible(fn (Get $get) => ! $sale && (static::lineItem($get)?->tracksLots() ?? false))
+                            ->placeholder(fn (Get $get) => ($d = static::lineItem($get)?->shelf_life_days) ? __('Automatic: :n days after production', ['n' => $d]) : null)
+                            ->afterOrEqual('production_date'),
                     ]),
                 Forms\Components\Placeholder::make('totals')->hiddenLabel()->content(fn (Get $get) => static::totalsPreview($get('lines') ?? [], $get('currency') ?: 'AED')),
             ]),

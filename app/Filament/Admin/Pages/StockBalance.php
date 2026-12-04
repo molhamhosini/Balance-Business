@@ -41,13 +41,13 @@ class StockBalance extends TableReport
         $d = $this->reports()->stockBalances($this->company(), \Illuminate\Support\Carbon::parse($this->to)->toDateString(), $this->warehouse ? (int) $this->warehouse : null);
         $rows = array_map(fn ($r) => ['cells' => [
             ['t' => $r['code'].' · '.$r['name'], 'url' => ItemCard::getUrl(['item' => $r['item_id'], 'to' => $this->to, 'warehouse' => $this->warehouse])],
-            $r['unit'], ['q' => $r['qty'], 'cls' => $r['qty'] < 0 ? 'bb-bad' : ''], ['t' => number_format($r['avg'] / 100, 4), 'n' => true], $r['value'], $r['last_move'],
+            $r['unit'], ['q' => $r['qty'], 'cls' => $r['qty'] < 0 ? 'bb-bad' : ''], ['t' => number_format($r['avg'] / 100, 4).' '.\App\Support\CostLabel::unitHeading($r['unit']), 'n' => true], $r['value'], $r['last_move'],
         ]], $d['rows']);
         if ($rows) {
             $rows[] = ['class' => 'total', 'cells' => [__('Total'), '', '', '', $d['total'], '']];
         }
 
-        return [['description' => __('Quantities from the stock ledger, valued at weighted average cost.'),
-            'headers' => [__('Item'), __('Unit'), __('Quantity'), __('Average cost'), __('Value'), __('Last movement')], 'numeric' => [2, 3, 4], 'rows' => $rows]];
+        return [['description' => __('Quantities from the stock ledger, valued at weighted average cost.').' '.\App\Support\CostLabel::method($this->company()).'.',
+            'headers' => [__('Item'), __('Unit'), __('Quantity'), __('Average cost'), __('Value').' ('.\App\Support\CostLabel::currency().')', __('Last movement')], 'numeric' => [2, 3, 4], 'rows' => $rows]];
     }
 }

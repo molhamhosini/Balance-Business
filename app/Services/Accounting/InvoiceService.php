@@ -124,6 +124,10 @@ class InvoiceService
                 }
                 InvoiceLine::create([
                     'invoice_id' => $inv->id, 'item_id' => $item?->id, 'warehouse_id' => $l['warehouse_id'] ?? null,
+                    'lot_id' => $item?->tracksLots() ? (($l['lot_id'] ?? null) ?: null) : null,
+                    'lot_no' => $item?->tracksLots() ? (trim((string) ($l['lot_no'] ?? '')) ?: null) : null,
+                    'production_date' => $item?->tracksLots() ? (($l['production_date'] ?? null) ?: null) : null,
+                    'expiry_date' => $item?->tracksLots() ? (($l['expiry_date'] ?? null) ?: null) : null,
                     'account_id' => $l['account_id'], 'description' => ($l['description'] ?? null) ?: '-',
                     'quantity' => $l['quantity'] ?? 1, 'unit' => $l['unit'] ?? null, 'unit_factor' => $item ? $item->factorOf($l['unit'] ?? null) : 1,
                     'unit_price' => $l['unit_price'] ?? 0, 'cost_center_id' => $l['cost_center_id'] ?? null,
@@ -413,7 +417,7 @@ class InvoiceService
             $netAed = (int) round(Money::toCents($l->net) * $rate);
             switch ($inv->kind) {
                 case 'sale':
-                    $cost = -Money::toCents($this->inventory->issue($l->item, $wh, $milli, $date, $inv, $entryId, $desc)->value);
+                    $cost = -Money::toCents($this->inventory->issue($l->item, $wh, $milli, $date, $inv, $entryId, $desc, null, $l->lot_id, skipExpired: true)->value);
                     $l->forceFill(['cost' => Money::fromCents($cost)])->saveQuietly();
                     if ($cost === 0 || $periodic) {
                         break;
@@ -427,7 +431,7 @@ class InvoiceService
                     $unit = $orig ? Money::toCents($orig->cost) / max(1, InventoryService::baseMilli($orig->quantity, $orig->unit_factor)) : (float) $l->item->avg_cost / 10;
                     $cost = (int) round($milli * $unit);
                     if ($cost > 0) {
-                        $this->inventory->receive($l->item, $wh, $milli, $cost, $date, $inv, $entryId, $desc);
+                        $this->inventory->receive($l->item, $wh, $milli, $cost, $date, $inv, $entryId, $desc, $l->lot_id ?: ($l->item->tracksLots() ? $inv->original?->lines()->where('item_id', $l->item_id)->first()?->moveLotId() : null));
                     }
                     if ($cost > 0 && ! $periodic) {
                         $out[] = ['account_id' => $invAcc, 'debit' => Money::fromCents($cost), 'credit' => 0, 'description' => __('Returned to stock').' — '.$desc];
@@ -436,10 +440,14 @@ class InvoiceService
                     $l->forceFill(['cost' => Money::fromCents($cost)])->saveQuietly();
                     break;
                 case 'purchase':
-                    $this->inventory->receive($l->item, $wh, $milli, $netAed, $date, $inv, $entryId, $desc);
+                    $lot = $this->inventory->lotFor($l->item, $l->lot_no, $l->production_date?->toDateString(), $l->expiry_date?->toDateString(), $inv->party_id, (string) ($inv->supplier_invoice_number ?: $inv->number ?: 'P'.$inv->id), $date);
+                    if ($lot && $lot !== $l->lot_id) {
+                        $l->forceFill(['lot_id' => $lot])->saveQuietly();
+                    }
+                    $this->inventory->receive($l->item, $wh, $milli, $netAed, $date, $inv, $entryId, $desc, $lot);
                     break;
                 case 'purchase_return':
-                    $this->inventory->issue($l->item, $wh, $milli, $date, $inv, $entryId, $desc, $netAed);
+                    $this->inventory->issue($l->item, $wh, $milli, $date, $inv, $entryId, $desc, $netAed, $l->lot_id);
                     break;
             }
         }
@@ -552,6 +560,7 @@ class InvoiceService
             'account_id' => $returnsAccount ?? $l->account_id, 'description' => $l->description, 'quantity' => $l->quantity,
             'unit' => $l->unit, 'unit_price' => $l->unit_price, 'tax_code_id' => $l->tax_code_id,
             'item_id' => $l->item_id, 'warehouse_id' => $l->warehouse_id, 'cost_center_id' => $l->cost_center_id,
+            'lot_id' => $l->lot_id ?: $l->moveLotId(),
         ])->all(), $user);
     }
 
