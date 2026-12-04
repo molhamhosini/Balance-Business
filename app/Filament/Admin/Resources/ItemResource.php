@@ -72,25 +72,65 @@ class ItemResource extends Resource
                 Forms\Components\Select::make('purchase_account_id')->label(__('Purchase / expense account'))->visible(fn (Get $get) => $get('type') === 'service')
                     ->options(fn () => Options::postableAccounts(fn ($q) => $q->whereIn('class', ['cogs', 'expense'])))->searchable(),
             ]),
-            Forms\Components\Section::make(__('Other units'))->description(__('E.g. carton = 10 kg. Invoices can use any of these units; stock is converted to the base unit.'))->collapsible()->schema([
+            Forms\Components\Section::make(__('Purchase and sale units'))->collapsible()->columns(4)
+                ->description(__('E.g. bought by the carton, sold by the kg: 1 carton = 10 kg. Stock is kept and costed in the base unit.'))->schema([
+                    Forms\Components\TextInput::make('purchase_unit')->label(__('Purchase unit'))->maxLength(20)->placeholder(fn (Get $get) => $get('unit') ?: __('Base unit'))
+                        ->datalist(fn (Get $get) => array_values(static::unitOptions($get)))->live(onBlur: true)
+                        ->afterStateUpdated(fn (Get $get, Forms\Set $set) => static::unitChanged('purchase', $get, $set)),
+                    Forms\Components\TextInput::make('purchase_factor')->dehydrated(false)->numeric()->minValue(0.000001)->live(onBlur: true)
+                        ->label(fn (Get $get) => __('Base units in one purchase unit').($get('unit') ? ' ('.$get('unit').')' : ''))
+                        ->visible(fn (Get $get) => static::isOtherUnit($get, 'purchase_unit'))->required(fn (Get $get) => static::isOtherUnit($get, 'purchase_unit'))
+                        ->afterStateUpdated(fn (Get $get, Forms\Set $set) => static::syncUnit($get, $set, 'purchase')),
+                    Forms\Components\TextInput::make('sale_unit')->label(__('Sale unit'))->maxLength(20)->placeholder(fn (Get $get) => $get('unit') ?: __('Base unit'))
+                        ->datalist(fn (Get $get) => array_values(static::unitOptions($get)))->live(onBlur: true)
+                        ->afterStateUpdated(fn (Get $get, Forms\Set $set) => static::unitChanged('sale', $get, $set)),
+                    Forms\Components\TextInput::make('sale_factor')->dehydrated(false)->numeric()->minValue(0.000001)->live(onBlur: true)
+                        ->label(fn (Get $get) => __('Base units in one sale unit').($get('unit') ? ' ('.$get('unit').')' : ''))
+                        ->visible(fn (Get $get) => static::isOtherUnit($get, 'sale_unit'))->required(fn (Get $get) => static::isOtherUnit($get, 'sale_unit'))
+                        ->afterStateUpdated(fn (Get $get, Forms\Set $set) => static::syncUnit($get, $set, 'sale')),
+                    Forms\Components\TextInput::make('purchase_to_sale')->dehydrated(false)->numeric()->minValue(0.000001)->live(onBlur: true)->columnSpan(2)
+                        ->label(fn (Get $get) => __('Conversion factor: sale units in one purchase unit'))
+                        ->helperText(fn (Get $get) => static::conversionText($get))
+                        ->visible(fn (Get $get) => static::isOtherUnit($get, 'purchase_unit') || static::isOtherUnit($get, 'sale_unit'))
+                        ->afterStateUpdated(function ($state, Get $get, Forms\Set $set) {
+                            if ((float) $state <= 0 || ! static::isOtherUnit($get, 'purchase_unit')) {
+                                return;
+                            }
+                            $sale = static::isOtherUnit($get, 'sale_unit') ? (float) $get('sale_factor') : 1.0;
+                            $set('purchase_factor', static::trimNum((float) $state * $sale));
+                            static::syncUnit($get, $set, 'purchase');
+                        }),
+                ]),
+            Forms\Components\Section::make(__('Other units'))->description(__('E.g. carton = 10 kg. Invoices can use any of these units; stock is converted to the base unit.'))->collapsible()->collapsed()->schema([
                 Forms\Components\Repeater::make('units')->relationship()->hiddenLabel()->columns(4)->defaultItems(0)->addActionLabel(__('Add unit'))->schema([
                     Forms\Components\TextInput::make('name')->label(__('Unit'))->required()->maxLength(20),
-                    Forms\Components\TextInput::make('factor')->label(__('Base units per unit'))->numeric()->minValue(0.001)->required(),
+                    Forms\Components\TextInput::make('factor')->label(__('Base units per unit'))->numeric()->minValue(0.000001)->required(),
                     Forms\Components\TextInput::make('barcode')->label(__('Barcode')),
                     Forms\Components\TextInput::make('sale_price')->label(__('Sale price'))->numeric(),
-                ])->live(onBlur: true),
-                Forms\Components\Grid::make(2)->schema([
-                    Forms\Components\Select::make('purchase_unit')->label(__('Purchase unit'))->options(fn (Get $get) => static::unitOptions($get))
-                        ->placeholder(__('Base unit'))->helperText(__('Proposed on purchase invoices, e.g. carton.')),
-                    Forms\Components\Select::make('sale_unit')->label(__('Sale unit'))->options(fn (Get $get) => static::unitOptions($get))
-                        ->placeholder(__('Base unit'))->helperText(__('Proposed on sales invoices, e.g. kg.')),
-                ]),
+                ])->live(onBlur: true)->afterStateUpdated(function (Get $get, Forms\Set $set) {
+                    $set('purchase_factor', static::factorFor($get, $get('purchase_unit')));
+                    $set('sale_factor', static::factorFor($get, $get('sale_unit')));
+                    $set('purchase_to_sale', static::purchaseToSale($get));
+                }),
             ]),
             Forms\Components\Section::make(__('Lots and expiry'))->description(__('Keep stock by lot / batch with production (or receipt) and expiry dates, warn before expiry and issue the earliest expiry first.'))
-                ->visible(fn (Get $get) => $get('type') === 'stock')->collapsible()->columns(3)->schema([
+                ->visible(fn (Get $get) => $get('type') === 'stock')->collapsible()->columns(5)->schema([
                     Forms\Components\Toggle::make('track_lots')->label(__('Track lots and expiry'))->live()->inline(false),
-                    Forms\Components\TextInput::make('shelf_life_days')->label(__('Shelf life (days)'))->numeric()->minValue(1)->visible(fn (Get $get) => $get('track_lots'))
-                        ->helperText(__('Expiry = production date + these days, when no expiry date is entered.')),
+                    Forms\Components\TextInput::make('shelf_life_days')->label(__('Shelf life (days)'))->numeric()->minValue(1)->visible(fn (Get $get) => $get('track_lots'))->live(onBlur: true)
+                        ->helperText(__('Expiry = production date + these days, when no expiry date is entered.'))
+                        ->afterStateUpdated(fn ($state, Get $get, Forms\Set $set) => $state && $get('validity_start_date') ? $set('validity_end_date', \Illuminate\Support\Carbon::parse($get('validity_start_date'))->addDays((int) $state)->toDateString()) : null),
+                    Forms\Components\DatePicker::make('validity_start_date')->label(__('Validity start date'))->native(false)->displayFormat('Y-m-d')->visible(fn (Get $get) => $get('track_lots'))->live()
+                        ->helperText(__('Production / receipt date used when a receipt gives none.'))
+                        ->afterStateUpdated(function ($state, Get $get, Forms\Set $set) {
+                            if ($state && $get('validity_end_date')) {
+                                $set('shelf_life_days', max(1, (int) \Illuminate\Support\Carbon::parse($state)->diffInDays(\Illuminate\Support\Carbon::parse($get('validity_end_date')), false)));
+                            } elseif ($state && $get('shelf_life_days')) {
+                                $set('validity_end_date', \Illuminate\Support\Carbon::parse($state)->addDays((int) $get('shelf_life_days'))->toDateString());
+                            }
+                        }),
+                    Forms\Components\DatePicker::make('validity_end_date')->label(__('Validity end date'))->native(false)->displayFormat('Y-m-d')->visible(fn (Get $get) => $get('track_lots'))->live()
+                        ->afterOrEqual('validity_start_date')->helperText(__('Expiry date used when a receipt gives none.'))
+                        ->afterStateUpdated(fn ($state, Get $get, Forms\Set $set) => $state && $get('validity_start_date') ? $set('shelf_life_days', max(1, (int) \Illuminate\Support\Carbon::parse($get('validity_start_date'))->diffInDays(\Illuminate\Support\Carbon::parse($state), false))) : null),
                     Forms\Components\TextInput::make('expiry_alert_days')->label(__('Warn before expiry (days)'))->numeric()->minValue(0)->visible(fn (Get $get) => $get('track_lots'))
                         ->placeholder((string) \App\Models\StockLot::DEFAULT_ALERT_DAYS),
                 ]),
@@ -129,11 +169,15 @@ class ItemResource extends Resource
                 Infolists\Components\TextEntry::make('purchaseAccount.label')->label(__('Purchase / expense account'))->placeholder('—')->visible(fn (Item $record) => ! $record->isStock()),
                 Infolists\Components\TextEntry::make('purchase_unit')->label(__('Purchase unit'))->placeholder(fn (Item $record) => $record->unit),
                 Infolists\Components\TextEntry::make('sale_unit')->label(__('Sale unit'))->placeholder(fn (Item $record) => $record->unit),
+                Infolists\Components\TextEntry::make('conversion')->label(__('Conversion factor'))->placeholder('—')
+                    ->state(fn (Item $record) => $record->conversionText()),
                 Infolists\Components\TextEntry::make('valuation')->label(__('Valuation method'))->visible(fn (Item $record) => $record->isStock())
                     ->state(fn (Item $record) => \App\Support\CostLabel::method($record->company)),
                 Infolists\Components\TextEntry::make('lots_info')->label(__('Lots and expiry'))->visible(fn (Item $record) => $record->isStock())
                     ->state(fn (Item $record) => $record->track_lots
-                        ? __('Tracked').($record->shelf_life_days ? ' · '.__('Shelf life :n days', ['n' => $record->shelf_life_days]) : '').' · '.__('Warn :n days before expiry', ['n' => $record->expiry_alert_days ?? \App\Models\StockLot::DEFAULT_ALERT_DAYS])
+                        ? __('Tracked').($record->shelf_life_days ? ' · '.__('Shelf life :n days', ['n' => $record->shelf_life_days]) : '')
+                            .($record->validity_start_date ? ' · '.__('Validity start date').' '.$record->validity_start_date->format('Y-m-d') : '')
+                            .($record->validity_end_date ? ' · '.__('Validity end date').' '.$record->validity_end_date->format('Y-m-d') : '').' · '.__('Warn :n days before expiry', ['n' => $record->expiry_alert_days ?? \App\Models\StockLot::DEFAULT_ALERT_DAYS])
                         : __('Not tracked')),
                 Infolists\Components\TextEntry::make('levels_info')->label(__('Minimum and reorder levels'))->visible(fn (Item $record) => $record->isStock())->columnSpan(2)->placeholder('—')
                     ->state(fn (Item $record) => $record->stockLevels()->with('warehouse')->get()->map(fn ($l) => ($l->warehouse?->name ?? __('All warehouses')).': '.__('min').' '.rtrim(rtrim((string) $l->min_qty, '0'), '.')
@@ -156,6 +200,88 @@ class ItemResource extends Resource
                     ->state(fn (Item $record) => AuditLog::with('user')->where('auditable_type', $record->getMorphClass())->where('auditable_id', $record->id)->latest('id')->get()),
             ]),
         ]);
+    }
+
+    public static function isOtherUnit(Get $get, string $field): bool
+    {
+        $u = trim((string) $get($field));
+
+        return $u !== '' && $u !== trim((string) $get('unit'));
+    }
+
+    /** Base units in one unit, from the units being edited ('' when unknown). */
+    public static function factorFor(Get $get, ?string $unit): ?string
+    {
+        $unit = trim((string) $unit);
+        if ($unit === '' || $unit === trim((string) $get('unit'))) {
+            return null;
+        }
+        $f = collect($get('units') ?? [])->firstWhere('name', $unit)['factor'] ?? null;
+
+        return $f !== null && $f !== '' ? static::trimNum((float) $f) : null;
+    }
+
+    public static function trimNum(float $n): string
+    {
+        return rtrim(rtrim(number_format($n, 6, '.', ''), '0'), '.');
+    }
+
+    public static function purchaseToSale(Get $get): ?string
+    {
+        $p = static::isOtherUnit($get, 'purchase_unit') ? (float) $get('purchase_factor') : 1.0;
+        $s = static::isOtherUnit($get, 'sale_unit') ? (float) $get('sale_factor') : 1.0;
+
+        return $p > 0 && $s > 0 ? static::trimNum($p / $s) : null;
+    }
+
+    public static function conversionText(Get $get): ?string
+    {
+        $base = $get('unit') ?: '';
+        $pu = trim((string) $get('purchase_unit')) ?: $base;
+        $su = trim((string) $get('sale_unit')) ?: $base;
+        $ratio = static::purchaseToSale($get);
+        if (! $ratio) {
+            return null;
+        }
+        $parts = ['1 '.$pu.' = '.$ratio.' '.$su];
+        if (static::isOtherUnit($get, 'purchase_unit') && $su !== $base) {
+            $parts[] = '1 '.$pu.' = '.static::trimNum((float) $get('purchase_factor')).' '.$base;
+        }
+        if (static::isOtherUnit($get, 'sale_unit')) {
+            $parts[] = '1 '.$su.' = '.static::trimNum((float) $get('sale_factor')).' '.$base;
+        }
+
+        return implode(' · ', $parts);
+    }
+
+    /** A purchase / sale unit was typed: take its factor when the unit is known, else keep the one entered. */
+    public static function unitChanged(string $side, Get $get, Forms\Set $set): void
+    {
+        $known = static::factorFor($get, $get($side.'_unit'));
+        if ($known !== null) {
+            $set($side.'_factor', $known);
+        } else {
+            static::syncUnit($get, $set, $side);
+        }
+        $set('purchase_to_sale', static::purchaseToSale($get));
+    }
+
+    /** Keep the other-units list in step with the purchase / sale unit and its factor. */
+    public static function syncUnit(Get $get, Forms\Set $set, string $side): void
+    {
+        $name = trim((string) $get($side.'_unit'));
+        $factor = (float) $get($side.'_factor');
+        if ($name !== '' && $name !== trim((string) $get('unit')) && $factor > 0) {
+            $units = $get('units') ?? [];
+            $key = collect($units)->search(fn ($u) => ($u['name'] ?? null) === $name);
+            if ($key === false) {
+                $units[(string) \Illuminate\Support\Str::uuid()] = ['name' => $name, 'factor' => static::trimNum($factor), 'barcode' => null, 'sale_price' => null];
+            } else {
+                $units[$key]['factor'] = static::trimNum($factor);
+            }
+            $set('units', $units);
+        }
+        $set('purchase_to_sale', static::purchaseToSale($get));
     }
 
     /** Base unit plus the other units being edited, by name. */

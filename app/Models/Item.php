@@ -14,7 +14,7 @@ class Item extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['sale_price' => 'decimal:4', 'qty_on_hand' => 'decimal:3', 'avg_cost' => 'decimal:6', 'stock_value' => 'decimal:2', 'is_active' => 'boolean', 'track_lots' => 'boolean'];
+    protected $casts = ['sale_price' => 'decimal:4', 'qty_on_hand' => 'decimal:3', 'avg_cost' => 'decimal:6', 'stock_value' => 'decimal:2', 'is_active' => 'boolean', 'track_lots' => 'boolean', 'validity_start_date' => 'date', 'validity_end_date' => 'date'];
 
     public function company(): BelongsTo { return $this->belongsTo(Company::class); }
     public function units(): HasMany { return $this->hasMany(ItemUnit::class); }
@@ -28,6 +28,24 @@ class Item extends Model
     public function purchaseAccount(): BelongsTo { return $this->belongsTo(Account::class, 'purchase_account_id'); }
 
     public function isStock(): bool { return $this->type === 'stock'; }
+
+    /** E.g. "1 carton = 10 kg" between the purchase and the sale unit, or null when both are the base unit. */
+    public function conversionText(): ?string
+    {
+        $pu = $this->defaultUnit(false);
+        $su = $this->defaultUnit(true);
+        if ($pu === $su && $pu === $this->unit) {
+            return null;
+        }
+        $n = fn (float $v) => rtrim(rtrim(number_format($v, 6, '.', ''), '0'), '.');
+        $ratio = (float) $this->factorOf($pu) / max(0.000001, (float) $this->factorOf($su));
+        $out = '1 '.$pu.' = '.$n($ratio).' '.$su;
+        if ($su !== $this->unit) {
+            $out .= ' · 1 '.$su.' = '.$n((float) $this->factorOf($su)).' '.$this->unit;
+        }
+
+        return $out;
+    }
 
     public function tracksLots(): bool { return $this->isStock() && $this->track_lots; }
 
