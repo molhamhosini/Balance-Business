@@ -93,6 +93,8 @@ class BankingService
      * Received: in_box → deposited (Dr bank / Cr cheques under collection) → returned (Dr customer / Cr bank).
      *           in_box → returned (Dr customer / Cr cheques under collection).
      * Issued:   issued → cleared (Dr post-dated cheques / Cr bank) ; issued → returned (Dr post-dated cheques / Cr supplier).
+     * A return is posted as a reversing entry (type reversal, REV-…) of the cheque's voucher entry, with
+     * an automatic description "Reversing entry of RV-… — returned cheque no. …".
      */
     public function chequeAction(Voucher $v, string $action, User $user, string $date, ?int $bankAccountId = null, ?string $reason = null): Voucher
     {
@@ -136,8 +138,21 @@ class BankingService
             if ($action === 'return' && blank($reason)) {
                 throw new AccountingException(__('A reason is required.'));
             }
+            $header = ['company_id' => $v->company_id, 'branch_id' => $v->branch_id, 'date' => $date, 'description' => $desc, 'reference' => $v->cheque_number];
+            if ($action === 'return') {
+                // A returned cheque posts a reversing entry of the entry that recorded it, so the customer /
+                // supplier statement and the ledger both show it with its own description.
+                $original = $v->journalEntry;
+                if ($original && in_array($from, ['in_box', 'issued'], true)) {
+                    $lines = $original->lines->map(fn ($l) => ['account_id' => $l->account_id, 'party_id' => $l->party_id, 'cost_center_id' => $l->cost_center_id, 'debit' => $l->credit, 'credit' => $l->debit])->all();
+                }
+                $desc = self::returnDescription($v, $original?->number, $reason);
+                $header = ['description' => $desc, 'reference' => $original?->number ?? $v->cheque_number, 'reverses_id' => $original?->id] + $header;
+            }
             $lines = array_map(fn ($l) => $l + ['description' => $desc], $lines);
-            $entry = $this->posting->postGenerated($v, 'cheque', 'CHQ', ['company_id' => $v->company_id, 'branch_id' => $v->branch_id, 'date' => $date, 'description' => $desc, 'reference' => $v->cheque_number], $lines, $user);
+            $entry = $action === 'return'
+                ? $this->posting->postGenerated($v, 'reversal', 'REV', $header, $lines, $user)
+                : $this->posting->postGenerated($v, 'cheque', 'CHQ', $header, $lines, $user);
             if ($to === 'returned') {
                 foreach ($v->allocations as $a) { // the invoices it paid are open again
                     AuditLog::record('deallocated', $a->invoice, ['voucher' => $v->number, 'amount' => $a->amount], null, $reason);
@@ -145,10 +160,20 @@ class BankingService
                 }
             }
             $v->forceFill(['cheque_status' => $to, 'cheque_entry_id' => $entry->id])->save();
+            $v->unsetRelation('chequeEntry');
             AuditLog::record('cheque_'.$to, $v, ['cheque_status' => $from], ['cheque_status' => $to, 'entry' => $entry->number], $reason);
 
             return $v;
         });
+    }
+
+    /** "Reversing entry of RV-… — returned cheque no. 123 — reason": the automatic description of a cheque return entry. */
+    public static function returnDescription(Voucher $v, ?string $originalNumber, ?string $reason = null): string
+    {
+        return ($originalNumber ? __('Reversing entry of :n', ['n' => $originalNumber]).' — ' : '')
+            .__('Returned cheque no. :n', ['n' => $v->cheque_number])
+            .($originalNumber === $v->display_number ? '' : ' ('.$v->display_number.')')
+            .(filled($reason) ? ' — '.$reason : '');
     }
 
     private function dr(string $a): array { return ['debit' => $a, 'credit' => 0]; }

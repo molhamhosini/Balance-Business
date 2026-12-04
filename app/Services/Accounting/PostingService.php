@@ -111,8 +111,10 @@ class PostingService
             'type' => $type, 'source_type' => $source->getMorphClass(), 'source_id' => $source->getKey(), 'created_by' => $source->created_by ?? $user->id,
         ]);
         $this->replaceLines($entry, $lines);
-        $number ??= $this->sequences->next($entry->company_id, $prefix, (int) \Illuminate\Support\Carbon::parse($entry->date)->format('Y'));
-        $entry->forceFill(['number' => $number])->save();
+        if ($type !== 'reversal') { // a reversal takes its REV number when posted
+            $number ??= $this->sequences->next($entry->company_id, $prefix, (int) \Illuminate\Support\Carbon::parse($entry->date)->format('Y'));
+            $entry->forceFill(['number' => $number])->save();
+        }
 
         return $this->post($entry, $user, system: true);
     }

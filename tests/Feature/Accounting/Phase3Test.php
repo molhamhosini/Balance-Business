@@ -467,6 +467,15 @@ class Phase3Test extends AccountingTestCase
         $this->assertSame('returned', $v->cheque_status);
         $this->assertSame(105000, $c->balance());
         $this->assertSame('not_paid', $sale->fresh()->paymentState());
+        // The return is a reversing entry of the receipt voucher's entry, with an automatic description.
+        $rev = $v->chequeEntry;
+        $this->assertSame('reversal', $rev->type);
+        $this->assertSame($v->journal_entry_id, $rev->reverses_id);
+        $this->assertSame('posted', $v->journalEntry->fresh()->status);
+        $this->assertStringContainsString($v->cheque_number, $rev->description);
+        $this->assertStringContainsString('insufficient funds', $rev->description);
+        $ledger = app(ReportService::class)->ledger(\App\Models\Account::find($this->acc('1121')), '2026-11-01', '2026-11-30');
+        $this->assertContains($rev->number, collect($ledger['rows'] ?? [])->pluck('number')->all());
         $sums = app(ReportService::class)->sums($this->company, null, '2026-11-30');
         $this->assertSame(0, ($sums[$this->acc('1119')]['d'] ?? 0) - ($sums[$this->acc('1119')]['c'] ?? 0));
     }
@@ -497,17 +506,15 @@ class Phase3Test extends AccountingTestCase
         $this->assertSame($entries, \App\Models\JournalEntry::count());
         $this->assertSame(105000, $c->balance());
 
-        // Statement: the invoice line and ONE cheque line marked handed back with no amount.
+        // Statement: every cheque line stays visible, each return as a reversing entry with its own description.
         $st = app(ReportService::class)->partyStatement($c, '2026-11-01', '2026-11-30');
-        $cheque = collect($st['rows'])->where('handed_back', true);
-        $this->assertCount(1, $cheque);
-        $this->assertSame([0, 0], [$cheque->first()['debit'], $cheque->first()['credit']]);
-        $this->assertCount(2, $st['rows']);
+        $returns = collect($st['rows'])->where('returned_cheque', true);
+        $this->assertCount(2, $returns);
+        $this->assertSame([105000, 0], [$returns->first()['debit'], $returns->first()['credit']]);
+        $this->assertStringContainsString('000555', $returns->first()['description']);
+        $this->assertStringStartsWith('REV-', $returns->first()['number']);
+        $this->assertCount(5, $st['rows']); // invoice, receipt, return, re-deposit, return
         $this->assertSame(105000, $st['closing']);
-
-        // A period that cuts the cheque's lines keeps them as they are, so the balance stays right.
-        $part = app(ReportService::class)->partyStatement($c, '2026-11-01', '2026-11-11');
-        $this->assertCount(0, collect($part['rows'])->where('handed_back', true));
 
         $this->expectException(\App\Exceptions\AccountingException::class);
         $b->chequeAction($v, 'redeposit', $this->accountant, '2026-11-16', $this->acc('1121'));
