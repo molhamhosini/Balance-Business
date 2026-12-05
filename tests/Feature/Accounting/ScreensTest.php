@@ -213,6 +213,11 @@ class ScreensTest extends AccountingTestCase
         $plain->lines->each(fn ($l) => $l->tax_code_id = null);
         $this->assertSame('أمر تسليم', \App\Support\InvoiceText::title($plain, 'ar'));
         $this->assertSame('Delivery Order', \App\Support\InvoiceText::title($plain, 'en'));
+        // continuous paper reads left to right; description is "English / Arabic"
+        $this->get(route('invoice.continuous', [$inv, 'mode' => 'preview']))->assertSee('dir="ltr"', false)->assertSee('Amount in words');
+        $both = (object) ['description' => 'لحم غنم', 'item' => (object) ['name_en' => 'Lamb']];
+        $this->assertSame('Lamb / لحم غنم', \App\Support\InvoiceText::lineDescriptionBoth($both));
+        $this->assertSame('لحم غنم', \App\Support\InvoiceText::lineDescriptionBoth((object) ['description' => 'لحم غنم', 'item' => null]));
         // exempt-only lines are not a tax invoice either
         $exempt = $inv->fresh();
         $ex = \App\Models\TaxCode::where('company_id', $inv->company_id)->where('type', 'exempt')->first();

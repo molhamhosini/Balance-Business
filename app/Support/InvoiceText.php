@@ -125,6 +125,19 @@ class InvoiceText
         return (string) $line->description;
     }
 
+    /** English and Arabic description in one: "English / Arabic" when the item has an English name, else as entered. */
+    public static function lineDescriptionBoth(object $line): string
+    {
+        $item = $line->item ?? null;
+        $ar = trim((string) $line->description);
+        $en = trim((string) ($item?->name_en ?? ''));
+        if ($en === '' || $en === $ar) {
+            return $ar;
+        }
+
+        return $ar === '' ? $en : $en.' / '.$ar;
+    }
+
     /** Common Arabic unit names, written in English on English copies; any other unit prints as entered. */
     private const UNITS_EN = [
         'كغ' => 'kg', 'كيلو' => 'kg', 'كيلوغرام' => 'kg', 'كجم' => 'kg', 'غرام' => 'g', 'غ' => 'g', 'طن' => 'ton',
