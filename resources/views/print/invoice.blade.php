@@ -14,7 +14,7 @@
 html,body{margin:0;background:#e9edf1;color:var(--ink);font-family:{!! $lang === 'en' ? '"Segoe UI",Arial,' : '' !!}Tahoma,"Segoe UI",Arial,sans-serif;font-size:14px;line-height:1.55}
 .toolbar{max-width:210mm;margin:16px auto 0;display:flex;gap:8px;justify-content:flex-start}
 .toolbar button{background:var(--brand);color:#fff;border:0;border-radius:6px;padding:8px 18px;font:inherit;font-weight:bold;cursor:pointer}
-.page{width:210mm;min-height:297mm;margin:12px auto 24px;background:#fff;padding:14mm 14mm 12mm;box-shadow:0 2px 14px rgba(0,0,0,.12);display:flex;flex-direction:column}
+.page{position:relative;width:210mm;min-height:297mm;margin:12px auto 24px;background:#fff;padding:14mm 14mm 12mm;box-shadow:0 2px 14px rgba(0,0,0,.12);display:flex;flex-direction:column}
 .el{direction:ltr;unicode-bidi:isolate;display:inline-block;color:var(--muted);font-size:.9em}
 .n{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
@@ -64,6 +64,7 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
 .sign .signer{color:var(--ink,#111)}
 .foot{margin-top:18px;padding-top:8px;border-top:2px solid var(--brand);display:flex;justify-content:space-between;color:var(--muted);font-size:11.5px}
 @page{size:A4;margin:0}
+.wm{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:120mm;max-height:120mm;object-fit:contain;opacity:.07;pointer-events:none;z-index:5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .signpad{max-width:210mm;margin:0 auto 24px;background:#fff;border-radius:10px;padding:14px 16px;box-shadow:0 2px 14px rgba(0,0,0,.08)}
 .signpad canvas{display:block;width:100%;max-width:600px;height:auto;aspect-ratio:3/1;border:2px dashed #9aa7b4;border-radius:8px;margin:8px 0;touch-action:none;background:#fafcfc}
 .signpad .row{display:flex;gap:8px;flex-wrap:wrap}.signpad input{flex:1;min-width:160px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit}
@@ -82,6 +83,7 @@ table.lines .c{text-align:center;width:28px;color:var(--muted)}
 <body>
 <div class="toolbar"><button onclick="window.print()">{{ $t['print'] }}</button></div>
 <div class="page">
+  @if($c->logo_path)<img class="wm" src="{{ \App\Support\LogoTrim::url($c->logo_path) }}" alt="">@endif
   <div class="head">
     <div class="co">
       @if($c->logo_path)<img src="{{ \App\Support\LogoTrim::url($c->logo_path) }}" alt="">@endif

@@ -55,6 +55,7 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
 .form .vline{position:absolute;border-inline-start:.2mm solid #9fc9c4}
 .form .zebra{background:var(--soft)}
 .form .foot{font-size:2.6mm;color:#475569;text-align:center;white-space:pre-line}
+.form .wm{object-fit:contain;opacity:.07}
 .form .sig{border-bottom:.3mm solid #64748b}
 /* data */
 .data .v{font-size:3.5mm;font-weight:bold;white-space:nowrap;line-height:1.2}
@@ -132,6 +133,8 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
       @if($k !== 'no')<div class="vline" style="top:{{ $F::TABLE_TOP + $F::HEAD_H }}mm;height:{{ $F::ROWS * $F::ROW_H }}mm;inset-inline-start:{{ $col['x'] }}mm"></div>@endif
     @endforeach
     <div class="a box" style="{{ $pos($F::TABLE_TOP, $F::MARGIN, $F::inner(), $F::HEAD_H + $F::ROWS * $F::ROW_H) }};border-radius:2mm"></div>
+    {{-- faint logo watermark over the item table --}}
+    @if($c->logo_path)<img class="a wm" src="{{ \App\Support\LogoTrim::url($c->logo_path) }}" alt="" style="{{ $pos($F::TABLE_TOP + 15, $F::WIDTH / 2 - 55, 110, 80) }}">@endif
     {{-- amount in words + totals --}}
     <div class="a box" style="{{ $pos(202, $F::MARGIN, 128, 24) }}"></div>
     <div class="a l" style="{{ $pos(203.5, $F::MARGIN + 1, 40, 6) }}"><b>Amount in words</b><i>المبلغ كتابةً</i></div>
