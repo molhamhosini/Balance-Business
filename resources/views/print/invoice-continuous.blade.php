@@ -45,7 +45,7 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
 .form .rule{border-top:.2mm solid #9fc9c4}
 .form .co{display:flex;gap:4mm;align-items:center}
 .form .co img{max-height:30mm;max-width:45mm;object-fit:contain}
-.form .co h1{margin:0;font-size:5.2mm;color:var(--brand)}.form .co .en{font-size:3.6mm;font-weight:bold;color:#334155;text-align:right;unicode-bidi:isolate}
+.form .co h1{margin:0;font-size:5.2mm;color:var(--brand)}.form .co .en{font-size:3.2mm;white-space:nowrap;font-weight:bold;color:#334155;text-align:right;unicode-bidi:isolate}
 .form .co div div{font-size:3.1mm;color:#475569;line-height:1.35}
 .form .co div div b{color:#111}
 .form .th{background:var(--brand);color:#fff;font-size:2.6mm;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
