@@ -211,8 +211,20 @@ class ScreensTest extends AccountingTestCase
         // an invoice without VAT codes is a plain invoice, not a tax invoice
         $plain = $inv->fresh();
         $plain->lines->each(fn ($l) => $l->tax_code_id = null);
-        $this->assertSame('فاتورة', \App\Support\InvoiceText::title($plain, 'ar'));
-        $this->assertSame('Invoice', \App\Support\InvoiceText::title($plain, 'en'));
+        $this->assertSame('أمر تسليم', \App\Support\InvoiceText::title($plain, 'ar'));
+        $this->assertSame('Delivery Order', \App\Support\InvoiceText::title($plain, 'en'));
+        // continuous paper reads left to right; description is "English / Arabic"
+        $this->get(route('invoice.continuous', [$inv, 'mode' => 'preview']))->assertSee('dir="ltr"', false)->assertSee('Amount in words');
+        $both = (object) ['description' => 'لحم غنم', 'item' => (object) ['name_en' => 'Lamb']];
+        $this->assertSame('Lamb / لحم غنم', \App\Support\InvoiceText::lineDescriptionBoth($both));
+        $this->assertSame('لحم غنم', \App\Support\InvoiceText::lineDescriptionBoth((object) ['description' => 'لحم غنم', 'item' => null]));
+        // exempt-only lines are not a tax invoice either
+        $exempt = $inv->fresh();
+        $ex = \App\Models\TaxCode::where('company_id', $inv->company_id)->where('type', 'exempt')->first();
+        $exempt->lines->each(fn ($l) => $l->setRelation('taxCode', $ex)->tax_code_id = $ex->id);
+        $this->assertSame('Delivery Order', \App\Support\InvoiceText::title($exempt, 'en'));
+        $this->assertFalse(\App\Support\InvoiceText::taxable($exempt));
+        $this->assertTrue(\App\Support\InvoiceText::taxable($inv->fresh()));
         $this->assertSame('kg', \App\Support\InvoiceText::unit('كغ', 'en'));
         $this->assertSame('كغ', \App\Support\InvoiceText::unit('كغ', 'ar'));
         $this->assertSame('سطل', \App\Support\InvoiceText::unit('سطل', 'en'));

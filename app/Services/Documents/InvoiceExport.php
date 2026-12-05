@@ -34,7 +34,13 @@ class InvoiceExport
         $inv->loadMissing(['company', 'branch', 'party', 'lines.taxCode', 'lines.item', 'original']);
         $mpdf = static::mpdf('A4', $lang === 'en' ? 'ltr' : 'rtl');
         $mpdf->SetTitle($inv->display_number);
-        $mpdf->WriteHTML(view('pdf.invoice', ['inv' => $inv, 'lang' => $lang, 'logo' => static::logoFile($inv->company)])->render());
+        $logo = static::logoFile($inv->company);
+        if ($logo) { // faint logo watermark in the middle of every page
+            [$w, $h] = \App\Support\ReportPdf::logoSize($logo, 120, 120);
+            $mpdf->SetWatermarkImage($logo, 0.07, [$w, $h], 'P');
+            $mpdf->showWatermarkImage = true;
+        }
+        $mpdf->WriteHTML(view('pdf.invoice', ['inv' => $inv, 'lang' => $lang, 'logo' => $logo])->render());
 
         return $mpdf->Output('', 'S');
     }
