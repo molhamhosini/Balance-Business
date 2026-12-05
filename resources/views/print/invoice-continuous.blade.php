@@ -46,7 +46,8 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
 .form .co{display:flex;gap:4mm;align-items:center}
 .form .co img{max-height:30mm;max-width:45mm;object-fit:contain}
 .form .co h1{margin:0;font-size:5.2mm;color:var(--brand)}.form .co .en{font-size:3.6mm;font-weight:bold;color:#334155}
-.form .co div div{font-size:2.9mm;color:#475569}
+.form .co div div{font-size:3.1mm;color:#475569;line-height:1.35}
+.form .co div div b{color:#111}
 .form .th{background:var(--brand);color:#fff;font-size:2.6mm;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .form .th i{font-style:normal;font-size:2.1mm;opacity:.9}
 .form .vline{position:absolute;border-inline-start:.2mm solid #9fc9c4}
@@ -96,7 +97,9 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
         <h1>{{ $c->name }}</h1>
         @if($c->name_en)<div class="en">{{ $c->name_en }}</div>@endif
         @if($c->address)<div>{{ $c->address }}</div>@endif
-        <div>@if($c->phone){{ $ar['tel'] }} / Tel: <span dir="ltr">{{ $c->phone }}</span> · @endif{{ $ar['trn'] }} / TRN: <b dir="ltr">{{ $c->trn ?: '—' }}</b></div>
+        @if($c->phone)<div>{{ $ar['tel'] }}: <span dir="ltr">{{ $c->phone }}</span></div>@endif
+        @if($c->email)<div><span dir="ltr">{{ $c->email }}</span></div>@endif
+        <div>{{ $ar['trn'] }}: <b dir="ltr">{{ $c->trn ?: '—' }}</b></div>
       </div>
     </div>
     {{-- document box --}}
