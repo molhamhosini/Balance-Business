@@ -45,8 +45,9 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
 .form .titlebox{background:var(--soft);border-bottom:.5mm solid var(--brand);border-radius:2mm 2mm 0 0}
 .form .rule{border-top:.2mm solid #9fc9c4}
 .form .co{display:flex;gap:4mm;align-items:center}
-.form .co img{max-height:30mm;max-width:45mm;object-fit:contain}
+.form .co img{max-height:30mm;max-width:40mm;object-fit:contain}
 .form .co h1{margin:0;font-size:5.2mm;color:var(--brand)}.form .co .en{font-size:3.2mm;white-space:nowrap;font-weight:bold;color:#334155;unicode-bidi:isolate}
+.form .co h1.h-en{font-size:3.8mm;white-space:nowrap}.form .co .en.ar{font-size:4.2mm;color:var(--brand);text-align:left}
 .form .co div div{font-size:3.1mm;color:#475569;line-height:1.35}
 .form .co div div b{color:#111}
 .form .th{background:var(--brand);color:#fff;font-size:2.6mm;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
@@ -92,11 +93,11 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
   <div class="layer form">
     <div class="strip s"></div><div class="strip e"></div>
     {{-- company --}}
-    <div class="a co" style="{{ $pos(10, $F::MARGIN, 128, 36) }}">
+    <div class="a co" style="{{ $pos(10, $F::MARGIN, 137, 36) }}">
       @if($c->logo_path)<img src="{{ \App\Support\LogoTrim::url($c->logo_path) }}" alt="">@endif
       <div>
-        <h1 dir="rtl">{{ $c->name }}</h1>
-        @if($c->name_en)<div class="en" dir="ltr">{{ $c->name_en }}</div>@endif
+        {{-- English name first, Arabic under it --}}
+        @if($c->name_en)<h1 dir="ltr" class="h-en">{{ $c->name_en }}</h1><div class="en ar" dir="rtl">{{ $c->name }}</div>@else<h1 dir="rtl">{{ $c->name }}</h1>@endif
         @if($c->address)<div>{{ $c->address }}</div>@endif
         @if($c->phone)<div>{{ $en['tel'] }}: <span dir="ltr">{{ $c->phone }}</span></div>@endif
         @if($c->email)<div><span dir="ltr">{{ $c->email }}</span></div>@endif
