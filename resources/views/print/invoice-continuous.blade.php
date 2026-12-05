@@ -149,6 +149,8 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
 
   @if($showData)
   @php($p = $inv->party)
+  {{-- delivery order (no taxable line): before-VAT and VAT values stay empty --}}
+  @php($taxable = \App\Support\InvoiceText::taxable($inv))
   <div class="layer data">
     <div class="a v cen big" style="{{ $pos(11.5, $endX(72), 72) }}">{{ \App\Support\InvoiceText::title($inv, $lang) }}</div>
     <div class="a v cen" style="{{ $pos(19.5, $endX(72) + 26, 46) }}"><span class="n">{{ $inv->display_number }}@if(count($sheets) > 1) ({{ $si + 1 }}/{{ count($sheets) }})@endif</span></div>
@@ -168,7 +170,7 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
       @php($rate = $l->taxCode ? (in_array($l->taxCode->type, ['standard', 'reverse_charge'], true) ? $num($l->taxCode->rate).'%' : $l->taxCode->code) : '')
       @php($cells = ['no' => $si * $F::ROWS + $ri + 1, 'description' => \App\Support\InvoiceText::lineDescription($l, $lang),
           'qty' => $num($l->quantity).' '.\App\Support\InvoiceText::unit($l->unit, $lang), 'unit_price' => $num($l->unit_price),
-          'net' => $m($l->net), 'rate' => $rate, 'vat' => $m($l->tax), 'line_total' => $m($l->total)])
+          'net' => $taxable ? $m($l->net) : '', 'rate' => $taxable ? $rate : '', 'vat' => $taxable ? $m($l->tax) : '', 'line_total' => $m($l->total)])
       @foreach ($cols as $k => $col)
         <div class="a v {{ $k === 'description' ? '' : ($k === 'no' || $k === 'rate' ? 'cen' : 'r') }}" style="{{ $pos($top, $col['x'] + 1, $col['w'] - 2) }}">@if($k === 'description'){{ $cells[$k] }}@else<span class="n">{{ $cells[$k] }}</span>@endif</div>
       @endforeach
@@ -176,8 +178,8 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
 
     @if($last)
       <div class="a v wrap" style="{{ $pos(210, $F::MARGIN + 3, 122, 15) }}">{{ \App\Support\AmountInWords::make($inv->total, $inv->currency, $lang) }}</div>
-      <div class="a v r" style="{{ $pos(204.5, $endX(82) + 40, 40) }}"><span class="n">{{ $m($inv->subtotal) }}</span></div>
-      <div class="a v r" style="{{ $pos(212.5, $endX(82) + 40, 40) }}"><span class="n">{{ $m($inv->tax_total) }}</span></div>
+      <div class="a v r" style="{{ $pos(204.5, $endX(82) + 40, 40) }}"><span class="n">{{ $taxable ? $m($inv->subtotal) : '' }}</span></div>
+      <div class="a v r" style="{{ $pos(212.5, $endX(82) + 40, 40) }}"><span class="n">{{ $taxable ? $m($inv->tax_total) : '' }}</span></div>
       <div class="a v r big" style="{{ $pos(220, $endX(82) + 40, 40) }}"><span class="n">{{ $m($inv->total) }}</span></div>
       @php($sg = \App\Support\InvoiceText::signer($inv, $lang))
       @if($sg)<div class="a v cen" style="{{ $pos(247, $endX(78), 70) }}">{{ $sg['name'] }}</div>@endif

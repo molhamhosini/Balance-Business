@@ -91,13 +91,18 @@ class InvoiceText
         return array_map(fn ($pair) => $pair[$i], self::T);
     }
 
+    /** True when a line carries VAT: not when lines have no VAT code or only exempt / out-of-scope codes. */
+    public static function taxable(Invoice $inv): bool
+    {
+        return $inv->lines->contains(fn ($l) => $l->tax_code_id && ! in_array($l->taxCode?->type, ['exempt', 'out_of_scope'], true));
+    }
+
     public static function title(Invoice $inv, string $lang): string
     {
         $trn = (bool) $inv->party?->trn;
-        // not a tax document when no line carries a VAT code (a business outside VAT, or out-of-scope sales)
-        $taxed = $inv->lines->contains(fn ($l) => $l->tax_code_id);
-        if (! $taxed && in_array($inv->kind, ['sale', 'sale_return'], true)) {
-            return ($inv->kind === 'sale' ? ['فاتورة', 'Invoice'] : ['إشعار دائن', 'Credit Note'])[$lang === 'en' ? 1 : 0];
+        // not a tax document when no line is taxable (exempt customer): a delivery order
+        if (! self::taxable($inv) && in_array($inv->kind, ['sale', 'sale_return'], true)) {
+            return ($inv->kind === 'sale' ? ['أمر تسليم', 'Delivery Order'] : ['إشعار دائن', 'Credit Note'])[$lang === 'en' ? 1 : 0];
         }
         $t = match ($inv->kind) {
             'sale' => $trn ? ['فاتورة ضريبية', 'Tax Invoice'] : ['فاتورة ضريبية مبسطة', 'Simplified Tax Invoice'],
