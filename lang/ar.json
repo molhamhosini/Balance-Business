@@ -1210,6 +1210,6 @@
     "Form for the print shop": "النموذج للمطبعة",
     "Shift right": "إزاحة لليمين",
     "Shift down": "إزاحة للأسفل",
-    "If the text is off its boxes, shift it here (negative values move left / up). The shift is remembered on this computer.": "إذا طلع الكلام خارج خاناته، زيحه من هون (القيمة السالبة لليسار أو للأعلى). الإزاحة بتنحفظ على هالكمبيوتر.",
-    "Print or save as PDF and send it to the print shop: 3-part carbonless continuous paper, 9.5 x 11 in, with tractor holes. The data is printed on it by the dot matrix printer.": "اطبعه أو احفظه PDF وابعته للمطبعة: ورق مستمر كربوني 3 طبقات، مقاس 9.5×11 إنش مع ثقوب جانبية. البيانات بتنطبع عليه بالطابعة النقطية."
+    "If the text is off its boxes, shift it here (negative values move left / up). The shift is remembered on this computer.": "إذا ظهرت البيانات خارج خاناتها، فعدّل الإزاحة من هنا (القيمة السالبة تُزيح إلى اليسار أو إلى الأعلى). تُحفظ الإزاحة على هذا الجهاز.",
+    "Print or save as PDF and send it to the print shop: 3-part carbonless continuous paper, 9.5 x 11 in, with tractor holes. The data is printed on it by the dot matrix printer.": "اطبع النموذج أو احفظه بصيغة PDF وأرسله إلى المطبعة: ورق مستمر كربوني من 3 طبقات، مقاس 9.5×11 إنش، مع ثقوب جانبية. تُطبع البيانات عليه بالطابعة النقطية."
 }

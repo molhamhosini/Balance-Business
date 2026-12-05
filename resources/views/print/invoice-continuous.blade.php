@@ -73,7 +73,6 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
 <div class="toolbar">
   <a href="{{ request()->fullUrlWithQuery(['mode' => 'data']) }}" class="{{ $mode === 'data' ? 'on' : '' }}">{{ __('Data only (for the printer)') }}</a>
   <a href="{{ request()->fullUrlWithQuery(['mode' => 'preview']) }}" class="{{ $mode === 'preview' ? 'on' : '' }}">{{ __('Preview on the form') }}</a>
-  <a href="{{ route('invoice.form', $c) }}" target="_blank">{{ __('Form for the print shop') }}</a>
   <label>{{ __('Shift right') }} <input type="number" step="0.5" id="dx" value="0"> mm</label>
   <label>{{ __('Shift down') }} <input type="number" step="0.5" id="dy" value="0"> mm</label>
   <button class="main" onclick="window.print()">{{ $t['print'] }}</button>
