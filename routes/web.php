@@ -87,6 +87,21 @@ Route::middleware(['web', 'auth', '2fa'])->group(function () {
         return \App\Support\Security\SafeFile::serve($disk, $voucher->cheque_image_path, 'cheque-'.$voucher->cheque_number.'.'.$ext, true);
     })->name('cheque.image');
 
+    // Invoice on pre-printed continuous paper (dot matrix): data only, or a preview over the form.
+    Route::get('/invoices/{invoice}/continuous', function (\App\Models\Invoice $invoice) {
+        abort_unless(auth()->user()->canAccessTenant($invoice->company) && auth()->user()->can(\App\Support\Perm::INVOICES_VIEW), 403);
+
+        return view('print.invoice-continuous', ['inv' => $invoice->load(['company', 'branch', 'party', 'lines.taxCode', 'lines.item']), 'company' => $invoice->company,
+            'lang' => request('lang'), 'mode' => request('mode', 'data')]);
+    })->name('invoice.continuous');
+
+    // The empty colored form, to send to the print shop.
+    Route::get('/companies/{company}/invoice-form', function (\App\Models\Company $company) {
+        abort_unless(auth()->user()->canAccessTenant($company) && auth()->user()->can(\App\Support\Perm::INVOICES_VIEW), 403);
+
+        return view('print.invoice-continuous', ['inv' => null, 'company' => $company, 'lang' => 'ar', 'mode' => 'form']);
+    })->name('invoice.form');
+
     Route::get('/invoices/{invoice}/print', function (\App\Models\Invoice $invoice) {
         abort_unless(auth()->user()->canAccessTenant($invoice->company) && auth()->user()->can(\App\Support\Perm::INVOICES_VIEW), 403);
 

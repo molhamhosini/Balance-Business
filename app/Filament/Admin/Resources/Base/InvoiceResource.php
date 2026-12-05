@@ -504,10 +504,13 @@ abstract class InvoiceResource extends Resource
     /** Print or download the invoice in one language: Arabic or English, never mixed. Two menus: Print and Download PDF. */
     public static function printActions(): array
     {
-        $print = $pdf = [];
+        $print = $pdf = $continuous = [];
         foreach (\App\Support\InvoiceText::LANGS as $lang => $name) {
             $print[] = Action::make('print_'.$lang)->label($name)->icon('heroicon-o-printer')
                 ->url(fn (Invoice $record) => route('invoice.print', [$record, 'lang' => $lang]))->openUrlInNewTab();
+            $continuous[] = Action::make('continuous_'.$lang)->label(__('Continuous paper').' · '.$name)->icon('heroicon-o-queue-list')
+                ->visible(fn (Invoice $record) => in_array($record->kind, ['sale', 'sale_return'], true))
+                ->url(fn (Invoice $record) => route('invoice.continuous', [$record, 'lang' => $lang]))->openUrlInNewTab();
             $pdf[] = Action::make('pdf_'.$lang)->label($name)->icon('heroicon-o-document-arrow-down')
                 // a Livewire download: a plain link would be opened with SPA navigation and fail on a PDF
                 ->action(fn (Invoice $record) => response()->streamDownload(
@@ -516,7 +519,7 @@ abstract class InvoiceResource extends Resource
         }
 
         return [
-            \Filament\Actions\ActionGroup::make($print)->label(__('Print'))->icon('heroicon-o-printer')->button()->color('gray'),
+            \Filament\Actions\ActionGroup::make([...$print, ...$continuous])->label(__('Print'))->icon('heroicon-o-printer')->button()->color('gray'),
             \Filament\Actions\ActionGroup::make($pdf)->label(__('Download PDF'))->icon('heroicon-o-document-arrow-down')->button()->color('gray'),
         ];
     }
