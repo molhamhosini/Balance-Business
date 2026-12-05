@@ -94,6 +94,11 @@ class InvoiceText
     public static function title(Invoice $inv, string $lang): string
     {
         $trn = (bool) $inv->party?->trn;
+        // not a tax document when no line carries a VAT code (a business outside VAT, or out-of-scope sales)
+        $taxed = $inv->lines->contains(fn ($l) => $l->tax_code_id);
+        if (! $taxed && in_array($inv->kind, ['sale', 'sale_return'], true)) {
+            return ($inv->kind === 'sale' ? ['فاتورة', 'Invoice'] : ['إشعار دائن', 'Credit Note'])[$lang === 'en' ? 1 : 0];
+        }
         $t = match ($inv->kind) {
             'sale' => $trn ? ['فاتورة ضريبية', 'Tax Invoice'] : ['فاتورة ضريبية مبسطة', 'Simplified Tax Invoice'],
             'sale_return' => ['إشعار دائن ضريبي', 'Tax Credit Note'], 'quotation' => ['عرض سعر', 'Quotation'],

@@ -41,6 +41,7 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
 .form .band i{font-style:normal;font-weight:normal;font-size:2.8mm;opacity:.9}
 .form .l{font-size:2.9mm;color:#0f5f58;line-height:1.15;display:flex;flex-direction:column;padding:0 1.5mm}
 .form .l b{font-weight:bold}.form .l i{font-style:normal;color:#5b6b7b;font-size:2.3mm}
+.form .titlebox{background:var(--soft);border-bottom:.5mm solid var(--brand);border-radius:2mm 2mm 0 0}
 .form .rule{border-top:.2mm solid #9fc9c4}
 .form .co{display:flex;gap:4mm;align-items:center}
 .form .co img{max-height:30mm;max-width:45mm;object-fit:contain}
@@ -100,7 +101,8 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
     </div>
     {{-- document box --}}
     <div class="a box" style="{{ $pos(10, $endX(72), 72, 36) }}"></div>
-    <div class="a band" style="{{ $pos(10, $endX(72), 72, 8) }};border-radius:2mm 2mm 0 0">{{ $c->trn ? 'فاتورة ضريبية' : 'فاتورة ضريبية مبسطة' }} <i>{{ $c->trn ? 'Tax Invoice' : 'Simplified Tax Invoice' }}</i></div>
+    {{-- the title is printed with the data (tax invoice, simplified, invoice, credit note…): a light band so it reads on it --}}
+    <div class="a titlebox" style="{{ $pos(10, $endX(72), 72, 8) }}"></div>
     @foreach (['no', 'date', 'payment', 'due'] as $i => $k)
       <div class="a l" style="{{ $pos(19 + $i * 7, $endX(72), 26, 6.5) }}">{!! $lbl($k) !!}</div>
       @if($i)<div class="a rule" style="{{ $pos(18.5 + $i * 7, $endX(72), 72) }}"></div>@endif
@@ -146,6 +148,7 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
   @if($showData)
   @php($p = $inv->party)
   <div class="layer data">
+    <div class="a v cen big" style="{{ $pos(11.5, $endX(72), 72) }}">{{ \App\Support\InvoiceText::title($inv, $lang) }}</div>
     <div class="a v cen" style="{{ $pos(19.5, $endX(72) + 26, 46) }}"><span class="n">{{ $inv->display_number }}@if(count($sheets) > 1) ({{ $si + 1 }}/{{ count($sheets) }})@endif</span></div>
     <div class="a v cen" style="{{ $pos(26.5, $endX(72) + 26, 46) }}"><span class="n">{{ $inv->date->format('Y-m-d') }}</span></div>
     <div class="a v cen" style="{{ $pos(33.5, $endX(72) + 26, 46) }}">{{ $inv->payment === 'cash' ? $t['cash'] : $t['credit'] }}</div>

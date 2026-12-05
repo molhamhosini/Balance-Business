@@ -203,9 +203,16 @@ class ScreensTest extends AccountingTestCase
         $data = $this->get(route('invoice.continuous', $inv))->assertOk()->assertSee($inv->display_number)->assertSee('size:241.3mm 279.4mm', false)->getContent();
         $this->assertStringNotContainsString('class="layer form"', $data, 'data only: nothing of the form is printed');
         $this->get(route('invoice.continuous', [$inv, 'mode' => 'preview']))->assertOk()->assertSee('class="layer form"', false)->assertSee($inv->display_number);
-        $form = $this->get(route('invoice.form', $this->company))->assertOk()->assertSee('class="layer form"', false)->assertSee('Tax Invoice')->getContent();
+        $form = $this->get(route('invoice.form', $this->company))->assertOk()->assertSee('class="layer form"', false)->assertDontSee('Tax Invoice')->getContent();
         $this->assertStringNotContainsString('class="layer data"', $form);
         $this->assertCount(2, \App\Support\ContinuousForm::sheets(range(1, 16)), 'more than 15 lines continue on a second sheet');
+        $this->get(route('invoice.continuous', [$inv, 'lang' => 'en']))->assertSee('Tax Invoice'); // the title is printed with the data
+
+        // an invoice without VAT codes is a plain invoice, not a tax invoice
+        $plain = $inv->fresh();
+        $plain->lines->each(fn ($l) => $l->tax_code_id = null);
+        $this->assertSame('فاتورة', \App\Support\InvoiceText::title($plain, 'ar'));
+        $this->assertSame('Invoice', \App\Support\InvoiceText::title($plain, 'en'));
         $this->assertSame('kg', \App\Support\InvoiceText::unit('كغ', 'en'));
         $this->assertSame('كغ', \App\Support\InvoiceText::unit('كغ', 'ar'));
         $this->assertSame('سطل', \App\Support\InvoiceText::unit('سطل', 'en'));
