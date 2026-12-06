@@ -403,7 +403,8 @@ class ReportService
         // Unapplied credits: the sub-ledger balance not explained by open invoices (advances, unallocated notes).
         $sign = $type === 'customer' ? 1 : -1;
         foreach (\App\Models\Party::where('company_id', $company->id)->where('type', $type)->get() as $p) {
-            $balance = $sign * $p->balance($asOf);
+            // A main account with branches counts only its own lines here: its branches have their own rows.
+            $balance = $sign * ($p->has_branches ? (clone $p)->forceFill(['has_branches' => false])->balance($asOf) : $p->balance($asOf));
             $explained = $parties[$p->id]['total'] ?? 0;
             $diff = $balance - $explained;
             if ($diff !== 0) {
