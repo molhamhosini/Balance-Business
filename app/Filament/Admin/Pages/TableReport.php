@@ -18,6 +18,30 @@ abstract class TableReport extends ReportPage
 
     public function intro(): ?string { return null; }
 
+    /** A percentage cell (null shows a dash). */
+    protected static function pct(?float $v, int $dp = 1): array
+    {
+        return ['t' => $v === null ? '—' : number_format($v, $dp).'%', 'n' => true];
+    }
+
+    /** A plain number cell (null shows a dash). */
+    protected static function num(?float $v, int $dp = 1): array
+    {
+        return ['t' => $v === null ? '—' : number_format($v, $dp), 'n' => true];
+    }
+
+    /** A difference cell: zero reads as matched, anything else is flagged. */
+    protected static function diff(int $fils): array
+    {
+        return $fils === 0 ? ['t' => '✓', 'n' => true] : ['t' => \App\Support\Money::format($fils), 'n' => true, 'cls' => 'bb-bad'];
+    }
+
+    /** Money cell that shows zero as 0.00 (an int cell leaves zero blank). */
+    protected static function money(int $fils): array
+    {
+        return ['t' => \App\Support\Money::format($fils), 'n' => true, 'cls' => $fils < 0 ? 'bb-bad' : ''];
+    }
+
     public static function cellText(mixed $c): string
     {
         return match (true) {

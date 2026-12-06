@@ -52,14 +52,14 @@ class AdminPanelProvider extends PanelProvider
             ->tenantRegistration(RegisterCompany::class)
             ->tenantProfile(EditCompanyProfile::class)
             ->navigationGroups([
-                NavigationGroup::make()->label(fn () => __('Sales')),
-                NavigationGroup::make()->label(fn () => __('Purchases')),
-                NavigationGroup::make()->label(fn () => __('Cash & banks')),
-                NavigationGroup::make()->label(fn () => __('Inventory')),
-                NavigationGroup::make()->label(fn () => __('Accounting')),
-                NavigationGroup::make()->label(fn () => __('User notes')),
-                NavigationGroup::make()->label(fn () => __('Reports')),
-                NavigationGroup::make()->label(fn () => __('Configuration')),
+                NavigationGroup::make()->label(fn () => __('Sales'))->collapsed(),
+                NavigationGroup::make()->label(fn () => __('Purchases'))->collapsed(),
+                NavigationGroup::make()->label(fn () => __('Cash & banks'))->collapsed(),
+                NavigationGroup::make()->label(fn () => __('Inventory'))->collapsed(),
+                NavigationGroup::make()->label(fn () => __('Accounting'))->collapsed(),
+                NavigationGroup::make()->label(fn () => __('Reports'))->collapsed(),
+                NavigationGroup::make()->label(fn () => __('Control and reconciliation'))->collapsed(),
+                NavigationGroup::make()->label(fn () => __('Configuration'))->collapsed(),
             ])
             ->userMenuItems([
                 MenuItem::make()

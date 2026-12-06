@@ -19,10 +19,10 @@ class UserNoteResource extends Resource
 {
     protected static ?string $model = UserNote::class;
     protected static ?string $navigationIcon = 'heroicon-o-bell-alert';
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 0;
     protected static ?string $slug = 'notes';
 
-    public static function getNavigationGroup(): ?string { return __('User notes'); }
+    public static function getNavigationGroup(): ?string { return null; } // top level, under Chat
     public static function getNavigationLabel(): string { return __('Notes and reminders'); }
     public static function getModelLabel(): string { return __('Note'); }
     public static function getPluralModelLabel(): string { return __('Notes and reminders'); }
