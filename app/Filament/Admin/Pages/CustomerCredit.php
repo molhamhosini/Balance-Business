@@ -51,4 +51,20 @@ class CustomerCredit extends TableReport
         return [['headers' => [__('Customer'), __('Balance'), __('Overdue'), __('Credit limit'), __('Limit used'), __('Oldest open invoice'), __('Age (days)'), __('Last collection'), __('Amount')],
             'numeric' => [1, 2, 3, 4, 6, 8], 'rows' => $rows, 'empty' => __('No customer balances.')]];
     }
+
+    public function chartData(): ?array
+    {
+        $rows = app(ControlReports::class)->customerCredit($this->company(), $this->to, $this->branchId())['rows'];
+        usort($rows, fn ($a, $b) => $b['balance'] <=> $a['balance']);
+        $rows = array_slice(array_filter($rows, fn ($r) => $r['balance'] > 0), 0, 10);
+        if (! $rows) {
+            return null;
+        }
+
+        return ['type' => 'bar', 'horizontal' => true, 'stacked' => true, 'title' => __('Top 10 balances: not yet due and overdue'), 'labels' => array_map(fn ($r) => $r['party']->name, $rows),
+            'series' => [
+                ['label' => __('Not due'), 'data' => array_map(fn ($r) => max(0, $r['balance'] - $r['overdue']) / 100, $rows)],
+                ['label' => __('Overdue'), 'data' => array_map(fn ($r) => $r['overdue'] / 100, $rows)],
+            ]];
+    }
 }

@@ -45,4 +45,11 @@ class SlowMoving extends TableReport
         return [['headers' => [__('Item'), __('Unit'), __('Quantity'), __('Value'), __('Last sale / issue'), __('Idle days')], 'numeric' => [2, 3, 5], 'rows' => $rows,
             'empty' => __('No slow-moving items.')]];
     }
+
+    public function chartData(): ?array
+    {
+        $rows = $this->reports()->slowMoving($this->company(), \Illuminate\Support\Carbon::parse($this->to)->toDateString(), max(1, (int) $this->days));
+
+        return static::rankingChart(__('Value held in slow-moving items'), __('Value'), array_map(fn ($r) => [$r['name'], $r['value'] / 100], $rows));
+    }
 }

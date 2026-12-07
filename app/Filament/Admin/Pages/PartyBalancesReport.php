@@ -115,4 +115,11 @@ abstract class PartyBalancesReport extends TableReport
             'empty' => __('No open balances.'),
         ]];
     }
+
+    public function chartData(): ?array
+    {
+        $rows = array_filter($this->data()['rows'], fn ($r) => ! $r['branch']);
+
+        return static::rankingChart(__('Top 10 balances'), __('Balance'), array_map(fn ($r) => [$r['party']->name, $r['balance'] / 100], $rows));
+    }
 }

@@ -1,5 +1,6 @@
 <x-filament-panels::page>
     {{ $this->form }}
+    @include('filament.components.report-chart')
     @php($m = fn ($v) => (float) $v ? \App\Support\Money::format($v) : '')
     <x-filament::section>
         <div class="bb-scroll"><table class="bb-report">

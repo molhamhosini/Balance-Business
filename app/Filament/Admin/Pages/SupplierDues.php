@@ -52,4 +52,15 @@ class SupplierDues extends TableReport
                 'rows' => $rows, 'empty' => __('No supplier bills due in this period.')],
         ];
     }
+
+    public function chartData(): ?array
+    {
+        $w = app(ControlReports::class)->supplierDues($this->company(), $this->from, $this->to, $this->branchId())['weeks'];
+        if (! $w) {
+            return null;
+        }
+
+        return ['type' => 'bar', 'title' => __('Supplier dues by week'), 'labels' => array_map(fn ($k) => $k === 'overdue' ? __('Overdue') : __('Week of').' '.$k, array_keys($w)),
+            'series' => [['label' => __('Amount'), 'data' => array_map(fn ($x) => $x['amount'] / 100, array_values($w))]]];
+    }
 }

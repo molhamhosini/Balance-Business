@@ -62,4 +62,21 @@ class ItemCard extends TableReport
             'headers' => [__('Date'), __('Description'), __('Warehouse'), __('Entry'), __('In'), __('Out'), __('Value').' ('.\App\Support\CostLabel::currency().')', __('Balance qty'), __('Balance value'), __('Average cost').' ('.\App\Support\CostLabel::unitHeading($item->unit).')'],
             'numeric' => [4, 5, 6, 7, 8, 9], 'rows' => $rows]];
     }
+
+    public function chartData(): ?array
+    {
+        $item = $this->item ? Item::where('company_id', $this->company()->id)->find($this->item) : null;
+        if (! $item) {
+            return null;
+        }
+        $from = \Illuminate\Support\Carbon::parse($this->from)->toDateString();
+        $d = $this->reports()->itemCard($item, $from, \Illuminate\Support\Carbon::parse($this->to)->toDateString(), $this->warehouse ? (int) $this->warehouse : null);
+        $points = [$from => $d['open_qty']];
+        foreach ($d['rows'] as $r) {
+            $points[$r['date']] = $r['qty'];
+        }
+
+        return ['type' => 'line', 'stepped' => true, 'title' => __('Quantity on hand over time'), 'unit' => $item->unit, 'labels' => array_keys($points),
+            'series' => [['label' => $item->name_ar, 'data' => array_map(fn ($v) => $v / 1000, array_values($points))]]];
+    }
 }

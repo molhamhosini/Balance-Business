@@ -110,4 +110,15 @@ abstract class InvoicesByParty extends TableReport
             ['title' => __('Details'), 'headers' => [...$detailHeads, ...$amountHeads], 'rows' => $detail, 'empty' => $empty],
         ];
     }
+
+    public function chartData(): ?array
+    {
+        $sum = [];
+        foreach ($this->invoices() as $inv) {
+            $k = $inv->party?->label ?? '';
+            $sum[$k] = ($sum[$k] ?? 0) + static::amounts($inv)[0];
+        }
+
+        return static::rankingChart(__('Top 10 by amount before VAT'), __('Before VAT'), array_map(fn ($k, $v) => [$k, $v / 100], array_keys($sum), $sum));
+    }
 }

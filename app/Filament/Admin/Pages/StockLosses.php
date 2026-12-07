@@ -67,4 +67,12 @@ class StockLosses extends TableReport
                 'numeric' => [6, 8], 'rows' => $rows, 'empty' => __('No loss or spoilage in this period.')],
         ];
     }
+
+    public function chartData(): ?array
+    {
+        $t = app(ControlReports::class)->losses($this->company(), $this->from, $this->to, $this->warehouse ? (int) $this->warehouse : null, $this->kind)['totals'];
+
+        return ['type' => 'bar', 'title' => __('Loss value by kind'), 'labels' => array_map(fn ($l) => __($l), array_values(ControlReports::LOSS_KINDS)),
+            'series' => [['label' => __('Value'), 'data' => array_map(fn ($x) => $x['v'] / 100, array_values($t))]]];
+    }
 }
