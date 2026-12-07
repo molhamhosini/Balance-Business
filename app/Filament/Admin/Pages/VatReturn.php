@@ -69,4 +69,14 @@ class VatReturn extends ReportPage
 
         return response()->streamDownload(fn () => IOFactory::createWriter($book, 'Xlsx')->save('php://output'), 'VAT201-'.$this->from.'-'.$this->to.'.xlsx');
     }
+
+    public function chartData(): ?array
+    {
+        $d = $this->getData();
+        $net = $d['14']['vat'] * (empty($d['14']['refundable']) ? 1 : -1);
+
+        return ['type' => 'bar', 'title' => __('Output and input VAT'), 'labels' => [__('Output VAT'), __('Input VAT'), __('Net VAT due')],
+            'series' => [['label' => __('VAT'), 'data' => [$d['12']['vat'] / 100, $d['13']['vat'] / 100, $net / 100]]],
+            'note' => __('A negative net means VAT refundable.')];
+    }
 }

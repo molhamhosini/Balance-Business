@@ -76,4 +76,16 @@ class IncomeStatement extends ReportPage
 
         return static::withoutEmptyComparison(['', __('Current period'), __('Previous period')], $rows);
     }
+
+    public function chartData(): ?array
+    {
+        $d = $this->getData();
+        $vals = fn ($x) => [$x['totals']['revenue'] / 100, $x['totals']['cogs'] / 100, $x['totals']['expense'] / 100, $x['net'] / 100];
+        $series = [['label' => substr((string) $this->from, 0, 10).' → '.substr((string) $this->to, 0, 10), 'data' => $vals($d['cur'])]];
+        if ($d['prev']) {
+            $series[] = ['label' => $d['prev']['from'].' → '.$d['prev']['to'], 'data' => $vals($d['prev'])];
+        }
+
+        return ['type' => 'bar', 'title' => __('Income statement at a glance'), 'labels' => [__('Revenue'), __('Cost of sales'), __('Expenses'), __('Net profit')], 'series' => $series];
+    }
 }

@@ -29,6 +29,9 @@ abstract class ReportPage extends Page implements HasForms
     #[Url] public ?string $branch = null;
     #[Url] public ?string $cc = null;
 
+    /** Show the report's chart above the table (pages that define chartData()). */
+    #[Url] public bool $chart = false;
+
     /** Show the cost center filter (reports built on journal lines). */
     protected static bool $costCenterFilter = true;
 
@@ -47,7 +50,7 @@ abstract class ReportPage extends Page implements HasForms
         $inYear = ! $y || (now()->toDateString() >= $y->start_date->toDateString() && now()->toDateString() <= $y->end_date->toDateString());
         $this->from ??= $inYear ? now()->startOfMonth()->toDateString() : $y->start_date->toDateString();
         $this->to ??= $inYear ? now()->endOfMonth()->toDateString() : $y->end_date->toDateString();
-        $this->form->fill($this->formState());
+        $this->form->fill($this->formState() + ['chart' => $this->chart]);
     }
 
     /** Reports open on the current open fiscal year; any range across years can still be chosen. */
@@ -98,8 +101,43 @@ abstract class ReportPage extends Page implements HasForms
 
     public function form(Form $form): Form
     {
-        return $form->schema([Forms\Components\Section::make()->columns(5)->schema($this->filterFields())])
+        $fields = $this->filterFields();
+        if (static::hasChart()) {
+            $fields[] = Forms\Components\Checkbox::make('chart')->label(__('Show chart'))->live()->inline(false);
+        }
+
+        return $form->schema([Forms\Components\Section::make()->columns(5)->schema($fields)])
             ->statePath(null);
+    }
+
+    /** Whether this report has a chart (it overrides chartData()). */
+    public static function hasChart(): bool
+    {
+        return (new \ReflectionMethod(static::class, 'chartData'))->getDeclaringClass()->getName() !== self::class;
+    }
+
+    /**
+     * The report's chart, drawn when "Show chart" is ticked:
+     * ['type' => 'bar'|'line', 'horizontal' => bool, 'stacked' => bool, 'title' => string, 'unit' => string,
+     *  'labels' => [...], 'series' => [['label' => string, 'data' => [float ...]] ...]]. Amounts in AED, not fils.
+     */
+    public function chartData(): ?array { return null; }
+
+    /** The largest $limit rows by absolute value, kept in that order. @param array<int, array{0: string, 1: float}> $pairs */
+    protected static function topPairs(array $pairs, int $limit = 10): array
+    {
+        usort($pairs, fn ($a, $b) => abs($b[1]) <=> abs($a[1]));
+
+        return array_slice(array_values(array_filter($pairs, fn ($p) => $p[1] != 0)), 0, $limit);
+    }
+
+    /** A single-series ranking bar chart from [label, value] pairs. */
+    protected static function rankingChart(string $title, string $series, array $pairs, int $limit = 10, string $unit = 'AED'): ?array
+    {
+        $top = static::topPairs($pairs, $limit);
+
+        return $top ? ['type' => 'bar', 'horizontal' => true, 'title' => $title, 'unit' => $unit,
+            'labels' => array_column($top, 0), 'series' => [['label' => $series, 'data' => array_column($top, 1)]]] : null;
     }
 
     protected function company() { return Filament::getTenant(); }

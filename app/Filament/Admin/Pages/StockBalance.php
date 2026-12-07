@@ -50,4 +50,11 @@ class StockBalance extends TableReport
         return [['description' => __('Quantities from the stock ledger, valued at weighted average cost.').' '.\App\Support\CostLabel::method($this->company()).'.',
             'headers' => [__('Item'), __('Unit'), __('Quantity'), __('Average cost'), __('Value').' ('.\App\Support\CostLabel::currency().')', __('Last movement')], 'numeric' => [2, 3, 4], 'rows' => $rows]];
     }
+
+    public function chartData(): ?array
+    {
+        $d = $this->reports()->stockBalances($this->company(), \Illuminate\Support\Carbon::parse($this->to)->toDateString(), $this->warehouse ? (int) $this->warehouse : null);
+
+        return static::rankingChart(__('Top 10 items by stock value'), __('Value'), array_map(fn ($r) => [$r['name'], $r['value'] / 100], $d['rows']));
+    }
 }

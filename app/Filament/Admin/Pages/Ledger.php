@@ -61,4 +61,20 @@ class Ledger extends ReportPage
 
         return [[__('Date'), __('Number'), __('Description'), __('Account'), __('Debit'), __('Credit'), __('Balance')], $rows];
     }
+
+    public function chartData(): ?array
+    {
+        $d = $this->getData();
+        if (! $d) {
+            return null;
+        }
+        $points = [substr((string) $this->from, 0, 10) => $d['opening']];
+        foreach ($d['rows'] as $r) {
+            $points[(string) $r['date']] = $r['balance']; // last balance of the day
+        }
+
+        return ['type' => 'line', 'stepped' => true, 'title' => __('Balance over time'), 'labels' => array_keys($points),
+            'series' => [['label' => __('Balance'), 'data' => array_map(fn ($v) => $v / 100, array_values($points))]],
+            'note' => __('Debit balances are positive, credit balances negative.')];
+    }
 }

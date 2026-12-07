@@ -60,4 +60,13 @@ class Aging extends ReportPage
 
         return [array_merge([__('Code'), __('Name')], array_values($this->buckets()), [__('Unapplied'), __('Total')]), $rows];
     }
+
+    public function chartData(): ?array
+    {
+        $t = $this->getData()['totals'];
+        $b = $this->buckets();
+
+        return ['type' => 'bar', 'title' => __('Open balances by age'), 'labels' => array_values($b),
+            'series' => [['label' => __('Open amount'), 'data' => array_map(fn ($k) => $t[$k] / 100, array_keys($b))]]];
+    }
 }

@@ -129,4 +129,24 @@ class ControlReportsTest extends AccountingTestCase
         $this->assertSame(__('Purchases'), Pages\SupplierDues::getNavigationGroup());
         $this->assertNull(\App\Filament\Admin\Resources\UserNoteResource::getNavigationGroup(), 'notes sit under Chat');
     }
+
+    public function test_reports_draw_a_chart_when_ticked(): void
+    {
+        $this->scenario();
+        $this->actingAs($this->chief);
+        $t = ['tenant' => $this->company, 'from' => '2026-11-01', 'to' => '2026-11-30'];
+        $this->get(Pages\ItemTurnover::getUrl($t))->assertOk()->assertSee(__('Show chart'))->assertDontSee('x-ref="canvas"', false);
+        foreach ([Pages\ItemTurnover::class, Pages\StockLosses::class, Pages\IncomeStatement::class, Pages\Aging::class, Pages\StockBalance::class, Pages\CustomerProfitability::class, Pages\SalesByCustomer::class] as $page) {
+            $this->get($page::getUrl($t + ['chart' => 1]))->assertOk()->assertSee('x-ref="canvas"', false);
+        }
+        $this->assertFalse(Pages\TrialBalance::hasChart(), 'no chart where it adds nothing');
+
+        $page = new Pages\ItemTurnover;
+        $page->from = '2026-11-01';
+        $page->to = '2026-11-30';
+        \Filament\Facades\Filament::setTenant($this->company);
+        $c = $page->chartData();
+        $this->assertSame(['لحم'], $c['labels']);
+        $this->assertEquals([500], $c['series'][0]['data'], 'margin 1,500 − 1,000');
+    }
 }

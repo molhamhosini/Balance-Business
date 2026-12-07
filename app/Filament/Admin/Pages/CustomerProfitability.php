@@ -36,4 +36,11 @@ class CustomerProfitability extends TableReport
         return [['headers' => [__('Customer'), __('Sales'), __('Returns'), __('Net sales'), __('Cost of goods'), __('Margin'), __('Margin %')],
             'numeric' => range(1, 6), 'rows' => $rows]];
     }
+
+    public function chartData(): ?array
+    {
+        $d = app(ControlReports::class)->customerProfit($this->company(), $this->from, $this->to, $this->branchId());
+
+        return static::rankingChart(__('Top 10 customers by margin'), __('Margin'), array_map(fn ($r) => [$r['party']->name, $r['margin'] / 100], $d['rows']));
+    }
 }

@@ -32,4 +32,11 @@ class CostCenterReport extends TableReport
             'numeric' => [1, 2, 3, 4, 5, 6], 'rows' => count($rows) > 1 ? $rows : [],
         ]];
     }
+
+    public function chartData(): ?array
+    {
+        $d = $this->reports()->costCenterProfit($this->company(), $this->from, $this->to, $this->branchId());
+
+        return static::rankingChart(__('Result by cost center'), __('Net result'), array_map(fn ($r) => [$r['center']?->label ?? __('Not assigned'), $r['net'] / 100], $d['rows']), 15);
+    }
 }

@@ -45,4 +45,11 @@ class CashMovement extends TableReport
 
         return [['headers' => [__('Cash / bank account'), __('Opening balance'), __('Receipts'), __('Payments'), __('Closing balance')], 'numeric' => [1, 2, 3, 4], 'rows' => $rows]];
     }
+
+    public function chartData(): ?array
+    {
+        $d = $this->reports()->cashMovement($this->company(), $this->from, $this->to, $this->branchId());
+
+        return static::rankingChart(__('Closing balance by account'), __('Closing balance'), array_map(fn ($r) => [$r['account']->label, $r['closing'] / 100], $d['rows']), 15);
+    }
 }

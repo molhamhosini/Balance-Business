@@ -63,4 +63,21 @@ class StockMovementReport extends TableReport
 
         return $out ?: [['headers' => $headers, 'rows' => [], 'empty' => __('No stock movement in this period.')]];
     }
+
+    public function chartData(): ?array
+    {
+        $tot = [];
+        foreach (app(ControlReports::class)->stockMovement($this->company(), $this->from, $this->to, $this->warehouse ? (int) $this->warehouse : null) as $wh) {
+            foreach (['open', ...array_keys(ControlReports::MOVE_KINDS), 'close'] as $k) {
+                $tot[$k] = ($tot[$k] ?? 0) + $wh['totals'][$k.'_v'];
+            }
+        }
+        if (! $tot) {
+            return null;
+        }
+
+        return ['type' => 'bar', 'horizontal' => true, 'title' => __('Stock value by movement kind'), 'labels' => [__('Opening balance'), ...array_map(fn ($l) => __($l), array_values(ControlReports::MOVE_KINDS)), __('Closing balance')],
+            'series' => [['label' => __('Value'), 'data' => array_map(fn ($v) => $v / 100, array_values($tot))]],
+            'note' => __('Values in AED for all items; out movements are negative.')];
+    }
 }

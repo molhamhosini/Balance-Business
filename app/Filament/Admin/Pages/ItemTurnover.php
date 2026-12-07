@@ -38,4 +38,11 @@ class ItemTurnover extends TableReport
             __('Opening stock'), __('Closing stock'), __('Average stock'), __('Turnover'), __('Days in stock')], 'numeric' => range(2, 11), 'rows' => $rows,
             'description' => __('Period').': '.$d['period_days'].' '.__('days')]];
     }
+
+    public function chartData(): ?array
+    {
+        $d = app(ControlReports::class)->itemTurnover($this->company(), $this->from, $this->to, $this->branchId());
+
+        return static::rankingChart(__('Top 10 items by margin'), __('Margin'), array_map(fn ($r) => [$r['item']->name_ar, $r['margin'] / 100], $d['rows']));
+    }
 }

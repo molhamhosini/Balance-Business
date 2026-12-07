@@ -1,5 +1,6 @@
 <x-filament-panels::page>
     {{ $this->form }}
+    @include('filament.components.report-chart')
     @php($d = $this->getData())
     @php($a = $this->getAccount())
     @php($m = fn ($v) => $v ? \App\Support\Money::format($v) : '')
