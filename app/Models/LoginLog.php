@@ -15,9 +15,10 @@ class LoginLog extends Model
         'inactive' => 'محاولة دخول لحساب موقوف', '2fa_passed' => 'تحقق بخطوتين ناجح', '2fa_failed' => 'رمز تحقق خاطئ',
         '2fa_enabled' => 'تفعيل التحقق بخطوتين', '2fa_disabled' => 'إيقاف التحقق بخطوتين', '2fa_reset' => 'إعادة ضبط التحقق بخطوتين من المدير',
         'recovery_used' => 'استخدام رمز استرداد', 'password_changed' => 'تغيير كلمة المرور',
+        'concurrent' => 'محاولة دخول والحساب مفتوح على جهاز آخر', 'sessions_ended' => 'إنهاء جلسات المستخدم من المدير',
     ];
 
-    public const ALERT = ['failed', 'lockout', 'inactive', '2fa_failed', '2fa_reset', '2fa_disabled'];
+    public const ALERT = ['failed', 'lockout', 'inactive', '2fa_failed', '2fa_reset', '2fa_disabled', 'concurrent'];
 
     protected $guarded = ['id'];
 

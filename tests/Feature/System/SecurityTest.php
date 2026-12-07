@@ -171,4 +171,39 @@ class SecurityTest extends AccountingTestCase
 
         $this->assertSame('a b.pdf', SafeFile::name("a\r\n/ b.pdf"));
     }
+
+    public function test_an_account_open_on_another_device_cannot_sign_in_again(): void
+    {
+        config(['session.driver' => 'database']);
+        auth()->logout();
+        $u = $this->entry;
+        $u->forceFill(['remember_token' => 'old-device-token'])->saveQuietly();
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $sessions = \Illuminate\Support\Facades\DB::table('sessions');
+        $sessions->insert(['id' => 'other-device', 'user_id' => $u->id, 'ip_address' => '10.0.0.9', 'user_agent' => 'x', 'payload' => '', 'last_activity' => time() - 30]);
+        $try = function (string $password = 'password') use ($u) {
+            RateLimiter::clear('livewire-rate-limiter:'.sha1(Login::class.'|authenticate|127.0.0.1'));
+
+            return Livewire::test(Login::class)->set('data.email', $u->email)->set('data.password', $password)->call('authenticate');
+        };
+
+        // open elsewhere: refused, logged, and the wrong password still reads as a wrong password
+        $try()->assertHasErrors('data.email')->assertSee(__('This account is already open on another device. Sign out there first, or wait :n minutes after closing it.', ['n' => 2]));
+        $this->assertGuest();
+        $this->assertDatabaseHas('login_logs', ['user_id' => $u->id, 'event' => 'concurrent']);
+        $try('wrong')->assertHasErrors('data.email');
+        $this->assertSame(1, LoginLog::where('event', 'concurrent')->count(), 'a wrong password is not reported as open elsewhere');
+
+        // the other device went quiet (closed without signing out): allowed after the window, old "remember me" cookies stop working
+        $sessions->where('id', 'other-device')->update(['last_activity' => time() - \App\Support\Security\SingleSession::WINDOW - 5]);
+        $try()->assertHasNoErrors();
+        $this->assertAuthenticatedAs($u);
+        $this->assertNotSame('old-device-token', $u->fresh()->remember_token);
+
+        // an administrator ends every session of the user
+        $sessions->update(['last_activity' => time()]);
+        $this->assertTrue(\App\Support\Security\SingleSession::hasSessions($u));
+        \App\Support\Security\SingleSession::endAll($u);
+        $this->assertFalse(\App\Support\Security\SingleSession::hasSessions($u));
+    }
 }

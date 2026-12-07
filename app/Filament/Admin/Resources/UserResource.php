@@ -88,6 +88,14 @@ class UserResource extends Resource
                     $record->disableTwoFactor();
                     \App\Models\LoginLog::record('2fa_reset', $record);
                 }),
+            Tables\Actions\Action::make('endSessions')->label(__('Sign out everywhere'))->icon('heroicon-o-arrow-right-start-on-rectangle')->color('danger')
+                ->visible(fn (User $record) => static::canEdit($record) && $record->id !== auth()->id() && \App\Support\Security\SingleSession::hasSessions($record))
+                ->requiresConfirmation()->modalDescription(__('Ends the user\'s open sessions on every device, so they can sign in again (for example after leaving a computer signed in).'))
+                ->action(function (User $record) {
+                    \App\Support\Security\SingleSession::endAll($record);
+                    \App\Models\LoginLog::record('sessions_ended', $record);
+                    \Filament\Notifications\Notification::make()->title(__('The user was signed out everywhere.'))->success()->send();
+                }),
         ]);
     }
 
