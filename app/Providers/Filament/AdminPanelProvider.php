@@ -76,7 +76,7 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::PAGE_START, fn () => view('filament.components.print-letterhead'))
             ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_BEFORE, fn () => view('filament.components.fiscal-year-badge'))
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => \Filament\Facades\Filament::getTenant() ? \Illuminate\Support\Facades\Blade::render('@include(\'filament.components.fullscreen-button\') @include(\'filament.components.calculator-button\') @livewire(\App\Livewire\ReminderBell::class) @livewire(\App\Livewire\ChatBell::class)') : '')
-            ->renderHook(PanelsRenderHook::BODY_END, fn () => \Filament\Facades\Filament::getTenant() ? view('filament.components.calculator') : '')
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => \Filament\Facades\Filament::getTenant() ? new \Illuminate\Support\HtmlString(view('filament.components.calculator')->render().view('filament.components.chart-snapshot')->render()) : '')
             ->discoverResources(in: app_path('Filament/Admin/Resources'), for: 'App\\Filament\\Admin\\Resources')
             ->discoverPages(in: app_path('Filament/Admin/Pages'), for: 'App\\Filament\\Admin\\Pages')
             ->pages([Pages\Dashboard::class])

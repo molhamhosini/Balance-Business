@@ -32,6 +32,9 @@ abstract class ReportPage extends Page implements HasForms
     /** Show the report's chart above the table (pages that define chartData()). */
     #[Url] public bool $chart = false;
 
+    /** PNG of the chart as drawn on screen, sent by the browser with Print / Export / Send (see chart-snapshot). Used once, then cleared. */
+    public ?string $chartImage = null;
+
     /** Show the cost center filter (reports built on journal lines). */
     protected static bool $costCenterFilter = true;
 
@@ -188,7 +191,20 @@ abstract class ReportPage extends Page implements HasForms
                 ->action(fn () => $this->inLanguage($lang, fn () => $this->downloadExcel()));
         }
 
+        $actions = array_map(fn (Action $a) => static::withChartSnapshot($a), $actions);
+
         return \Filament\Actions\ActionGroup::make($actions)->label(__('Export'))->icon('heroicon-o-arrow-down-tray')->button()->color('gray');
+    }
+
+    /** On click, the browser hands the drawn chart (if any) to the page, so the PDF prints it too. */
+    public static function chartSnapshotAttributes(): array
+    {
+        return ['x-on:click' => 'window.bbChartSnap?.($wire)'];
+    }
+
+    protected static function withChartSnapshot(Action $action): Action
+    {
+        return $action->extraAttributes(static::chartSnapshotAttributes());
     }
 
     /** Print opens the designed PDF in a new tab (Arabic or English), ready for the browser's print. */
@@ -199,6 +215,8 @@ abstract class ReportPage extends Page implements HasForms
             $actions[] = Action::make('print_'.$lang)->label($name)->icon('heroicon-o-printer')
                 ->action(fn () => $this->inLanguage($lang, fn () => $this->openForPrint()));
         }
+
+        $actions = array_map(fn (Action $a) => static::withChartSnapshot($a), $actions);
 
         return \Filament\Actions\ActionGroup::make($actions)->label(__('Print'))->icon('heroicon-o-printer')->button()->color('gray');
     }
@@ -331,7 +349,20 @@ abstract class ReportPage extends Page implements HasForms
 
     public function pdfBinary(): string
     {
-        return \App\Support\ReportPdf::render($this->company(), strip_tags((string) $this->getTitle()), $this->pdfSubtitle(), $this->pdfTables(), $this->logoFile());
+        $chart = $this->pdfChart();
+        $this->chartImage = null;
+
+        return \App\Support\ReportPdf::render($this->company(), strip_tags((string) $this->getTitle()), $this->pdfSubtitle(), $this->pdfTables(), $this->logoFile(), chart: $chart);
+    }
+
+    /** The on-screen chart for the PDF, when "Show chart" is ticked: ['title' => string, 'image' => PNG data URI]. */
+    protected function pdfChart(): ?array
+    {
+        $png = \App\Support\ReportPdf::chartPng($this->chartImage);
+        if (! $png || ! $this->chart || ! static::hasChart()) {
+            return null;
+        }
+        return ['title' => $this->chartData()['title'] ?? null, 'image' => $png];
     }
 
     /** Email (PDF attached) or WhatsApp (link to the PDF) for any report. */
@@ -353,6 +384,7 @@ abstract class ReportPage extends Page implements HasForms
                     Forms\Components\Toggle::make('excel')->label(__('Also attach the Excel file')),
                 ])
                 ->modalSubmitActionLabel(__('Send'))
+                ->extraAttributes(static::chartSnapshotAttributes())
                 ->action(function (array $data) use ($title) {
                     try {
                         $files = $this->inLanguage($data['lang'] ?? 'ar', function () use ($data) {
@@ -386,6 +418,7 @@ abstract class ReportPage extends Page implements HasForms
                 ])
                 ->modalDescription(__('WhatsApp opens with the message and a link to the PDF (valid :d days). Press send there.', ['d' => self::SHARE_DAYS]))
                 ->modalSubmitActionLabel(__('Open WhatsApp'))
+                ->extraAttributes(static::chartSnapshotAttributes())
                 ->action(function (array $data) use ($title) {
                     $disk = \Illuminate\Support\Facades\Storage::disk('local');
                     foreach ($disk->files('shared-reports') as $old) { // links expire, so the files can go
