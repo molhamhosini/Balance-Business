@@ -1343,5 +1343,7 @@
     "Supplier dues by week": "استحقاقات الموردين حسب الأسبوع",
     "Output and input VAT": "ضريبة المخرجات والمدخلات",
     "A negative net means VAT refundable.": "الصافي السالب يعني ضريبة قابلة للاسترداد.",
-    "Chart": "رسم بياني"
+    "Chart": "رسم بياني",
+    "Full screen": "ملء الشاشة",
+    "Exit full screen": "الخروج من ملء الشاشة"
 }

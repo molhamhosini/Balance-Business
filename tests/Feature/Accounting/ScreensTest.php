@@ -451,6 +451,7 @@ class ScreensTest extends AccountingTestCase
         $this->get(\Filament\Pages\Dashboard::getUrl(['tenant' => $this->company]))->assertOk()
             ->assertSee("\$dispatch('bb-calc-toggle')", false)
             ->assertSee('bbCalc(5)', false)
-            ->assertSee(__('Calculator'));
+            ->assertSee(__('Calculator'))
+            ->assertSee('requestFullscreen', false);
     }
 }
