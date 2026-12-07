@@ -444,4 +444,13 @@ class ScreensTest extends AccountingTestCase
         $this->actingAs($this->entry);
         $this->get(Pages\TrialBalance::getUrl(['tenant' => $this->company]))->assertForbidden();
     }
+
+    public function test_side_calculator_is_on_every_page(): void
+    {
+        $this->actingAs($this->entry);
+        $this->get(\Filament\Pages\Dashboard::getUrl(['tenant' => $this->company]))->assertOk()
+            ->assertSee("\$dispatch('bb-calc-toggle')", false)
+            ->assertSee('bbCalc(5)', false)
+            ->assertSee(__('Calculator'));
+    }
 }
