@@ -1345,5 +1345,9 @@
     "A negative net means VAT refundable.": "الصافي السالب يعني ضريبة قابلة للاسترداد.",
     "Chart": "رسم بياني",
     "Full screen": "ملء الشاشة",
-    "Exit full screen": "الخروج من ملء الشاشة"
+    "Exit full screen": "الخروج من ملء الشاشة",
+    "This account is already open on another device. Sign out there first, or wait :n minutes after closing it.": "هذا الحساب مفتوح الآن على جهاز آخر. سجّل الخروج منه هناك أولًا، أو انتظر دقيقتين بعد إغلاقه.",
+    "Sign out everywhere": "تسجيل الخروج من كل الأجهزة",
+    "Ends the user's open sessions on every device, so they can sign in again (for example after leaving a computer signed in).": "ينهي جلسات المستخدم المفتوحة على جميع الأجهزة ليتمكن من الدخول من جديد (مثلًا إذا ترك حسابه مفتوحًا على جهاز آخر).",
+    "The user was signed out everywhere.": "تم تسجيل خروج المستخدم من كل الأجهزة."
 }
