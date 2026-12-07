@@ -42,7 +42,7 @@
         $fmt = ['axis' => $valueAxis, 'digits' => ($c['unit'] ?? 'AED') === 'AED' ? 2 : 0, 'unit' => ($c['unit'] ?? 'AED') ? ' '.__($c['unit'] ?? 'AED') : ''];
     @endphp
     <x-filament::section :heading="$c['title'] ?? __('Chart')" wire:key="bb-chart-{{ $key }}">
-        <div style="height: {{ $height }}px" wire:ignore
+        <div class="bb-report-chart" style="height: {{ $height }}px" wire:ignore
             @if (\Filament\Support\Facades\FilamentView::hasSpaMode()) x-load="visible" @else x-load @endif
             x-load-src="{{ \Filament\Support\Facades\FilamentAsset::getAlpineComponentSrc('chart', 'filament/widgets') }}"
             x-data="chart({

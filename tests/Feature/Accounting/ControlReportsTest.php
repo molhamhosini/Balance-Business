@@ -149,4 +149,34 @@ class ControlReportsTest extends AccountingTestCase
         $this->assertSame(['لحم'], $c['labels']);
         $this->assertEquals([500], $c['series'][0]['data'], 'margin 1,500 − 1,000');
     }
+
+    public function test_printed_report_carries_the_chart_drawn_on_screen(): void
+    {
+        $this->scenario();
+        $this->actingAs($this->chief);
+        \Filament\Facades\Filament::setTenant($this->company);
+        $img = imagecreatetruecolor(400, 200);
+        ob_start();
+        imagepng($img);
+        $png = 'data:image/png;base64,'.base64_encode(ob_get_clean());
+
+        $this->assertSame($png, \App\Support\ReportPdf::chartPng($png));
+        $this->assertNull(\App\Support\ReportPdf::chartPng('data:image/png;base64,'.base64_encode('<svg onload=x>')), 'only a real PNG');
+        $this->assertNull(\App\Support\ReportPdf::chartPng('data:text/html;base64,PGI+'));
+
+        $images = fn (string $pdf) => substr_count($pdf, '/Subtype /Image');
+        $page = new Pages\ItemTurnover;
+        $page->from = '2026-11-01';
+        $page->to = '2026-11-30';
+        $plain = $images($page->pdfBinary());
+
+        $page->chart = true;
+        $page->chartImage = $png;
+        $this->assertGreaterThan($plain, $images($page->pdfBinary()), 'chart printed when ticked');
+        $this->assertNull($page->chartImage, 'used once, not carried in every request');
+
+        $page->chart = false;
+        $page->chartImage = $png;
+        $this->assertSame($plain, $images($page->pdfBinary()), 'no chart when unticked');
+    }
 }

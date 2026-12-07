@@ -44,7 +44,7 @@ class ReportPdf
         return [round($lw, 1), round($lw / $ratio, 1)];
     }
 
-    public static function render(Company $company, string $title, array $subtitle, array $tablesIn, ?string $logo = null, ?string $format = null): string
+    public static function render(Company $company, string $title, array $subtitle, array $tablesIn, ?string $logo = null, ?string $format = null, ?array $chart = null): string
     {
         $tables = [];
         $maxCols = 0;
@@ -88,13 +88,28 @@ class ReportPdf
 
         $html = view('pdf.report', [
             'company' => \App\Support\InvoiceText::name($company, app()->getLocale()) ?: $company->name, 'logo' => $logo, 'trn' => $company->trn, 'address' => $company->address ?? null,
-            'title' => $title, 'subtitle' => $subtitle, 'tables' => $tables,
+            'title' => $title, 'subtitle' => $subtitle, 'tables' => $tables, 'chart' => $chart,
         ])->render();
 
         $mpdf = static::mpdf($format ?? ($maxCols > 6 ? 'A4-L' : 'A4'));
         $mpdf->WriteHTML($html);
 
         return $mpdf->Output('', 'S');
+    }
+
+    /** A chart image sent by the browser, kept only if it really is a PNG of sane size. Returns a data URI. */
+    public static function chartPng(?string $dataUri): ?string
+    {
+        if (! $dataUri || strlen($dataUri) > 8_000_000 || ! str_starts_with($dataUri, 'data:image/png;base64,')) {
+            return null;
+        }
+        $bin = base64_decode(substr($dataUri, 22), true);
+        $info = $bin ? @getimagesizefromstring($bin) : false;
+        if (! $info || $info[2] !== IMAGETYPE_PNG || $info[0] < 50 || $info[1] < 30 || $info[0] > 6000 || $info[1] > 6000) {
+            return null;
+        }
+
+        return 'data:image/png;base64,'.base64_encode($bin);
     }
 
     public static function cell(mixed $v): array
