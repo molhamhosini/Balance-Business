@@ -38,6 +38,7 @@
     .grid tr.grand td { font-weight: bold; font-size: 10pt; background: #0f766e; color: #ffffff; border: 0; padding-top: 7px; padding-bottom: 7px; }
     .grid tr.grand td.neg { color: #fecaca; }
     .grid tr.gap td { border: 0; padding: 3px; background: #ffffff; }
+    .chart-block { page-break-inside: avoid; }
     .chart { margin: 0 0 10px; text-align: center; }
     .empty { padding: 14px; text-align: center; color: #6b7280; border: 0.5px dashed #d1d5db; }
 
@@ -72,11 +73,6 @@
 </tr></table>
 <div class="rule"></div>
 
-@if (! empty($chart['image']))
-    @if (! empty($chart['title']))<div class="caption">{{ $chart['title'] }}</div>@endif
-    <div class="chart"><img src="{{ $chart['image'] }}" style="width:100%"></div>
-@endif
-
 @foreach ($tables as $t)
     @if (! empty($t['title']))<div class="caption">{{ $t['title'] }}</div>@endif
     @if (empty($t['rows']))
@@ -108,5 +104,11 @@
         </table>
     @endif
 @endforeach
+@if (! empty($chart['image']))
+    <div class="chart-block">
+        @if (! empty($chart['title']))<div class="caption">{{ $chart['title'] }}</div>@endif
+        <div class="chart"><img src="{{ $chart['image'] }}" style="width:100%"></div>
+    </div>
+@endif
 </body>
 </html>
