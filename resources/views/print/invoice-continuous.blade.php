@@ -54,6 +54,9 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
 .form .th i{font-style:normal;font-size:2.1mm;opacity:.9}
 .form .vline{position:absolute;border-inline-start:.2mm solid #9fc9c4}
 .form .zebra{background:var(--soft)}
+/* watermark: the logo in one soft brand tone, blended into the rows so the stripes and lines stay clean */
+.form .wm{display:flex;align-items:center;justify-content:center;pointer-events:none}
+.form .wm img{max-width:100%;max-height:100%;object-fit:contain;filter:grayscale(1) sepia(1) hue-rotate(125deg) saturate(1.6) contrast(.9);mix-blend-mode:multiply;opacity:.09}
 .form .foot{font-size:2.6mm;color:#475569;text-align:center;white-space:pre-line}
 .form .sig{border-bottom:.3mm solid #64748b}
 /* data */
@@ -128,6 +131,8 @@ html,body{margin:0;background:#e9edf1;font-family:Tahoma,"Segoe UI",Arial,sans-s
     @for ($r = 0; $r < $F::ROWS; $r++)
       @if($r % 2)<div class="a zebra" style="{{ $pos($F::rowTop($r), $F::MARGIN, $F::inner(), $F::ROW_H) }}"></div>@endif
     @endfor
+    {{-- faint logo watermark in the middle of the item rows, under the column lines --}}
+    @if($c->logo_path)<div class="a wm" style="{{ $pos($F::rowTop(2), $F::WIDTH / 2 - 50, 100, $F::ROW_H * ($F::ROWS - 4)) }}"><img src="{{ \App\Support\LogoTrim::url($c->logo_path) }}" alt=""></div>@endif
     @foreach ($cols as $k => $col)
       @if($k !== 'no')<div class="vline" style="top:{{ $F::TABLE_TOP + $F::HEAD_H }}mm;height:{{ $F::ROWS * $F::ROW_H }}mm;inset-inline-start:{{ $col['x'] }}mm"></div>@endif
     @endforeach
