@@ -65,6 +65,9 @@ class Company extends Model implements HasCurrentTenantLabel
     public function proCharges(): HasMany { return $this->hasMany(ProCharge::class); }
     public function employeeAdvances(): HasMany { return $this->hasMany(EmployeeAdvance::class); }
     public function companyDocuments(): HasMany { return $this->hasMany(CompanyDocument::class); }
+    public function employeeLeaves(): HasMany { return $this->hasMany(EmployeeLeave::class); }
+    public function payrollRuns(): HasMany { return $this->hasMany(PayrollRun::class); }
+    public function employeeSettlements(): HasMany { return $this->hasMany(EmployeeSettlement::class); }
 
     public const INVENTORY_SYSTEMS = ['perpetual' => 'جرد مستمر', 'periodic' => 'جرد دوري'];
 

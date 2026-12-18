@@ -82,6 +82,30 @@ class EmployeeResource extends Resource
                 DocumentFields::for(Employee::class, 'insurance'),
                 DocumentFields::for(Employee::class, 'driving_license'),
             ]),
+            Forms\Components\Section::make(__('Salary and entitlements'))->columns(4)->collapsible()
+                ->visible(fn () => auth()->user()->can(Perm::PAYROLL_VIEW))->disabled(fn () => ! auth()->user()->can(Perm::PAYROLL_MANAGE))
+                ->description(__('Monthly amounts. The basic salary is the base of the gratuity and of the leave pay.'))->schema([
+                    Forms\Components\TextInput::make('basic_salary')->label(__('Basic salary'))->numeric()->minValue(0)->suffix('AED')->default(0),
+                    Forms\Components\TextInput::make('housing_allowance')->label(__('Housing allowance'))->numeric()->minValue(0)->suffix('AED')->default(0),
+                    Forms\Components\TextInput::make('transport_allowance')->label(__('Transport allowance'))->numeric()->minValue(0)->suffix('AED')->default(0),
+                    Forms\Components\TextInput::make('other_allowance')->label(__('Other allowances'))->numeric()->minValue(0)->suffix('AED')->default(0),
+                    Forms\Components\TextInput::make('annual_leave_days')->label(__('Annual leave (days a year)'))->numeric()->integer()->minValue(0)->maxValue(60)->default(30),
+                    Forms\Components\TextInput::make('leave_balance_days')->label(__('Leave balance carried over (days)'))->numeric()
+                        ->helperText(__('For employees who joined before the system: their remaining annual leave on the date beside.')),
+                    Forms\Components\DatePicker::make('leave_balance_date')->label(__('Balance date'))->requiredWith('leave_balance_days'),
+                    Forms\Components\Select::make('ticket_entitlement')->label(__('Air ticket'))->default('none')->live()
+                        ->options(fn () => collect(Employee::TICKETS)->map(fn ($l) => __($l))->all()),
+                    Forms\Components\TextInput::make('ticket_amount')->label(__('Ticket value'))->numeric()->minValue(0)->suffix('AED')
+                        ->visible(fn (Forms\Get $get) => $get('ticket_entitlement') !== 'none'),
+                    Forms\Components\Select::make('salary_method')->label(__('Salary paid by'))->default('bank')->live()
+                        ->options(fn () => collect(Employee::SALARY_METHODS)->map(fn ($l) => __($l))->all()),
+                    Forms\Components\TextInput::make('bank_name')->label(__('Bank or exchange house'))->maxLength(100)->visible(fn (Forms\Get $get) => $get('salary_method') === 'bank'),
+                    Forms\Components\TextInput::make('iban')->label(__('IBAN or card number'))->maxLength(34)->visible(fn (Forms\Get $get) => $get('salary_method') === 'bank'),
+                    Forms\Components\TextInput::make('bank_routing_code')->label(__('Bank routing code'))->maxLength(12)->visible(fn (Forms\Get $get) => $get('salary_method') === 'bank')
+                        ->helperText(__('9 digits (WPS agent id).')),
+                    Forms\Components\TextInput::make('wps_person_id')->label(__('MOHRE personal number'))->maxLength(20)->visible(fn (Forms\Get $get) => $get('salary_method') === 'bank')
+                        ->helperText(__('14 digits, on the labour card.')),
+                ]),
             Forms\Components\Section::make()->schema([
                 Forms\Components\Textarea::make('notes')->label(__('Notes'))->rows(2),
             ]),
@@ -94,6 +118,7 @@ class EmployeeResource extends Resource
             Infolists\Components\ViewEntry::make('smart')->hiddenLabel()->view('filament.components.smart-buttons')->state(fn (Employee $record) => array_values(array_filter([
                 ['icon' => 'heroicon-o-truck', 'label' => __('Vehicles'), 'value' => $record->vehicles()->count(), 'url' => VehicleResource::getUrl('index', ['tableFilters' => ['driver_id' => ['value' => $record->id]]])],
                 ['icon' => 'heroicon-o-receipt-percent', 'label' => __('Fines and fees'), 'value' => $record->charges()->where('status', '!=', 'cancelled')->count(), 'url' => ProChargeResource::getUrl('index', ['tableFilters' => ['employee_id' => ['value' => $record->id]], 'activeTab' => 'all'])],
+                ['icon' => 'heroicon-o-sun', 'label' => __('Leaves'), 'value' => $record->leaves()->where('status', 'approved')->count(), 'url' => EmployeeLeaveResource::getUrl('index', ['tableFilters' => ['employee_id' => ['value' => $record->id]], 'activeTab' => 'all'])],
                 ['icon' => 'heroicon-o-banknotes', 'label' => __('Advances'), 'value' => $record->advances()->where('status', 'paid')->count(), 'url' => EmployeeAdvanceResource::getUrl('index', ['tableFilters' => ['employee_id' => ['value' => $record->id]], 'activeTab' => 'all'])],
                 $record->party_id ? ['icon' => 'heroicon-o-scale', 'label' => __('Owed by the employee'), 'value' => Money::format($record->balanceCents()),
                     'url' => \App\Filament\Admin\Pages\PartyStatement::canAccess() ? \App\Filament\Admin\Pages\PartyStatement::getUrl(['party' => $record->party_id]) : '#'] : null,
@@ -119,7 +144,35 @@ class EmployeeResource extends Resource
                     ->formatStateUsing(fn ($state, Employee $record) => __(Employee::STATUSES[$state] ?? $state).($state === 'left' && $record->left_date ? ' · '.$record->left_date->format('Y-m-d') : '')),
                 Infolists\Components\TextEntry::make('notes')->label(__('Notes'))->placeholder('—')->columnSpanFull(),
             ]),
+            static::entitlementsEntry(),
             static::documentsEntry('employee'),
+        ]);
+    }
+
+    /** Salary (payroll users only), annual leave balance and gratuity earned to date. */
+    public static function entitlementsEntry(): Infolists\Components\Section
+    {
+        $pay = fn () => auth()->user()->can(Perm::PAYROLL_VIEW);
+        $today = fn () => now()->toDateString();
+
+        return Infolists\Components\Section::make(__('Salary and entitlements'))->columns(4)->collapsible()->schema([
+            Infolists\Components\TextEntry::make('basic_salary')->label(__('Basic salary'))->numeric(2, locale: 'en')->visible($pay),
+            Infolists\Components\TextEntry::make('allowances')->label(__('Allowances'))->visible($pay)
+                ->state(fn (Employee $record) => Money::format($record->allowancesCents()))
+                ->helperText(fn (Employee $record) => __('Housing').' '.Money::format((float) $record->housing_allowance).' · '.__('Transport').' '.Money::format((float) $record->transport_allowance).' · '.__('Other').' '.Money::format((float) $record->other_allowance)),
+            Infolists\Components\TextEntry::make('wage')->label(__('Total salary'))->weight('bold')->visible($pay)->state(fn (Employee $record) => Money::format($record->wageCents())),
+            Infolists\Components\TextEntry::make('salary_method')->label(__('Salary paid by'))->visible($pay)
+                ->formatStateUsing(fn ($state, Employee $record) => __(Employee::SALARY_METHODS[$state] ?? $state).($state === 'bank' && $record->bank_name ? ' · '.$record->bank_name : '')),
+            Infolists\Components\TextEntry::make('leave_balance')->label(__('Annual leave balance'))
+                ->state(fn (Employee $record) => ($b = \App\Services\Hr\Entitlements::leave($record, $today()))['balance'].' '.__('days'))
+                ->helperText(fn (Employee $record) => ($b = \App\Services\Hr\Entitlements::leave($record, $today())) ? __('Earned :e, taken :t', ['e' => $b['earned'], 't' => $b['taken']]) : null),
+            Infolists\Components\TextEntry::make('on_leave')->label(__('On leave now'))
+                ->state(fn (Employee $record) => ($l = $record->currentLeave()) ? $l->typeLabel().' · '.__('until').' '.$l->end_date->format('Y-m-d') : __('No')),
+            Infolists\Components\TextEntry::make('ticket_entitlement')->label(__('Air ticket'))
+                ->formatStateUsing(fn ($state, Employee $record) => __(Employee::TICKETS[$state] ?? $state).($state !== 'none' && $pay() ? ' · '.Money::format((float) $record->ticket_amount) : '')),
+            Infolists\Components\TextEntry::make('gratuity')->label(__('Gratuity earned to date'))->visible($pay)
+                ->state(fn (Employee $record) => Money::format(\App\Services\Hr\Entitlements::gratuity($record, $today())['amount']))
+                ->helperText(fn (Employee $record) => ($g = \App\Services\Hr\Entitlements::gratuity($record, $today())) ? __(':y years of service', ['y' => number_format($g['years'], 2)]).($g['eligible'] ? '' : ' · '.__('due after one year')) : null),
         ]);
     }
 

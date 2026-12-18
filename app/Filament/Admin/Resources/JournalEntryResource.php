@@ -132,6 +132,12 @@ class JournalEntryResource extends Resource
         if ($r->source_type === (new Voucher)->getMorphClass() && $r->source) {
             $b[] = ['icon' => 'heroicon-o-banknotes', 'label' => __(Voucher::TYPES[$r->source->type]), 'value' => $r->source->display_number, 'url' => VoucherResource::getUrl('view', ['record' => $r->source])];
         }
+        if ($r->source instanceof \App\Models\PayrollRun && PayrollRunResource::canViewAny()) {
+            $b[] = ['icon' => 'heroicon-o-currency-dollar', 'label' => __('Payroll'), 'value' => $r->source->period_label, 'url' => PayrollRunResource::getUrl('view', ['record' => $r->source])];
+        }
+        if ($r->source instanceof \App\Models\EmployeeSettlement && EmployeeSettlementResource::canViewAny()) {
+            $b[] = ['icon' => 'heroicon-o-arrow-right-start-on-rectangle', 'label' => __('Final settlement'), 'value' => $r->source->employee?->name, 'url' => EmployeeSettlementResource::getUrl('view', ['record' => $r->source])];
+        }
         if ($r->reversedBy) {
             $b[] = ['icon' => 'heroicon-o-arrow-uturn-left', 'label' => __('Reversal entry'), 'value' => $r->reversedBy->number, 'url' => static::getUrl('view', ['record' => $r->reversedBy])];
         }

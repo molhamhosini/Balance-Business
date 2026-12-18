@@ -41,6 +41,12 @@ class EditCompanyProfile extends EditTenantProfile
                 Forms\Components\TextInput::make('voucher_approval_limit')->label(__('Payment approval limit (chief accountant above)'))->numeric()->required(),
                 Forms\Components\Toggle::make('allow_negative_cash')->label(__('Allow negative cash boxes'))->inline(false),
             ]),
+            Forms\Components\Section::make(__('Salaries (WPS)'))->description(__('Used to make the salary file for the bank or exchange house.'))->columns(2)->collapsible()->schema([
+                Forms\Components\TextInput::make('mohre_establishment_id')->label(__('MOHRE establishment number'))->maxLength(20)->regex('/^[0-9 ]*$/')
+                    ->helperText(__('13 digits, from the Ministry of Human Resources.')),
+                Forms\Components\TextInput::make('wps_bank_routing')->label(__('Routing code of the paying bank'))->maxLength(12)->regex('/^[0-9 ]*$/')
+                    ->helperText(__('9 digits, given by the bank or exchange house that pays the salaries.')),
+            ]),
         ]);
     }
 }
