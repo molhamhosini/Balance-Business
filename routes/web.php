@@ -98,6 +98,16 @@ Route::middleware(['web', 'auth', '2fa'])->group(function () {
         return view('print.payroll', ['run' => $run->load(['company', 'branch', 'lines.employee', 'creator', 'approver', 'journalEntry']), 'slips' => request()->boolean('slips'),
             'only' => request()->integer('employee') ?: null]);
     })->name('payroll.print');
+    Route::get('/leaves/{leave}/print', function (\App\Models\EmployeeLeave $leave) {
+        abort_unless(auth()->user()->canAccessTenant($leave->company) && auth()->user()->can(\App\Support\Perm::PRO_VIEW), 403);
+
+        return view('print.leave', ['l' => $leave->load(['company', 'employee.branch', 'creator', 'approver'])]);
+    })->name('leave.print');
+    Route::get('/advances/{advance}/print', function (\App\Models\EmployeeAdvance $advance) {
+        abort_unless(auth()->user()->canAccessTenant($advance->company) && auth()->user()->can(\App\Support\Perm::PRO_VIEW), 403);
+
+        return view('print.advance', ['a' => $advance->load(['company', 'employee', 'creator', 'voucher'])]);
+    })->name('advance.print');
     Route::get('/settlements/{settlement}/print', function (\App\Models\EmployeeSettlement $settlement) {
         abort_unless(auth()->user()->canAccessTenant($settlement->company) && auth()->user()->can(\App\Support\Perm::PAYROLL_VIEW), 403);
 
