@@ -122,7 +122,7 @@ class EmployeeAdvanceResource extends Resource
     /** The advance on paper: amount, repayment schedule and the employee's acknowledgement. */
     public static function printAction(string $class)
     {
-        return $class::make('printAdvance')->label(__('Print advance form'))->icon('heroicon-o-printer')->color('gray')
+        return $class::make('printAdvance')->label(__('Print advance request'))->icon('heroicon-o-printer')->color('gray')
             ->url(fn (EmployeeAdvance $record) => route('advance.print', ['advance' => $record]), true);
     }
 
