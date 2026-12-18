@@ -16,6 +16,8 @@ class ActivityAccounts
             ['1114', 'صندوق الفرع', 'Branch Cash Box', '1110', 'debit', 'all', ['is_cash' => true]],
             ['1117', 'مدفوعات البطاقات تحت التحصيل', 'Card Payments Clearing', '1110', 'debit', 'all'],
             ['1119', 'شيكات برسم التحصيل', 'Cheques Under Collection', '1110', 'debit', 'all'],
+            // Fines and fees charged to employees (government relations), recovered from them later
+            ['1154', 'ذمم وسلف الموظفين', 'Employee Receivables and Advances', '1150', 'debit', 'all'],
             ['2126', 'شيكات مؤجلة الدفع', 'Post-dated Cheques Payable', '2120', 'credit', 'all'],
             ['1118', 'مستحقات منصات التوصيل', 'Delivery Platforms Receivable', '1130', 'debit', 'restaurant'],
             // Inventory

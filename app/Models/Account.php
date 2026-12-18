@@ -38,6 +38,7 @@ class Account extends Model
         'depreciation' => 'مصروف الإهلاك',
         'asset_gain' => 'أرباح بيع أصول',
         'asset_loss' => 'خسائر بيع أصول',
+        'employee_receivables' => 'ذمم وسلف الموظفين',
     ];
 
     protected $guarded = ['id'];
