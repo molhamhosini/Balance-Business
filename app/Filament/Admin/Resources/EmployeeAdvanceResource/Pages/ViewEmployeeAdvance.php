@@ -16,6 +16,7 @@ class ViewEmployeeAdvance extends ViewRecord
     {
         return [
             EmployeeAdvanceResource::payAction(Actions\Action::class),
+            EmployeeAdvanceResource::printAction(Actions\Action::class),
             EmployeeAdvanceResource::cancelAction(Actions\Action::class),
             Actions\EditAction::make(),
         ];

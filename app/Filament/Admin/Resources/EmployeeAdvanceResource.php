@@ -116,7 +116,14 @@ class EmployeeAdvanceResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('employee_id')->label(__('Employee'))->searchable()->options(fn () => ProChargeResource::employeeOptions()),
             ])
-            ->actions([static::payAction(Tables\Actions\Action::class), Tables\Actions\EditAction::make()->iconButton()]);
+            ->actions([static::payAction(Tables\Actions\Action::class), static::printAction(Tables\Actions\Action::class)->iconButton(), Tables\Actions\EditAction::make()->iconButton()]);
+    }
+
+    /** The advance on paper: amount, repayment schedule and the employee's acknowledgement. */
+    public static function printAction(string $class)
+    {
+        return $class::make('printAdvance')->label(__('Print advance form'))->icon('heroicon-o-printer')->color('gray')
+            ->url(fn (EmployeeAdvance $record) => route('advance.print', ['advance' => $record]), true);
     }
 
     public static function payAction(string $class)

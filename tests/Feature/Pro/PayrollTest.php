@@ -264,6 +264,12 @@ class PayrollTest extends AccountingTestCase
         $this->assertSame($l->id, $e->currentLeave('2026-12-10')?->id);
 
         $this->actingAs($this->pro);
+        $this->get(route('leave.print', ['leave' => $l]))->assertOk()->assertSee('نموذج إجازة')->assertSee('Leave form')->assertSee('LV-'.str_pad((string) $l->id, 5, '0', STR_PAD_LEFT));
+        $adv = EmployeeAdvance::create(['company_id' => $this->company->id, 'employee_id' => $e->id, 'date' => '2026-11-20', 'amount' => 1000, 'installments' => 3, 'status' => 'unpaid']);
+        $this->get(route('advance.print', ['advance' => $adv]))->assertOk()->assertSee('Repayment schedule')->assertSee('2027-02')->assertSee('333.34')
+            ->assertSee('أقرّ أنا أحمد علي', false)->assertSee('I, Ahmad Ali, acknowledge', false);
+        $this->actingAs($this->entry)->get(route('leave.print', ['leave' => $l]))->assertForbidden();
+        $this->actingAs($this->pro);
         $this->assertTrue(EmployeeLeaveResource::canViewAny());
         $this->assertFalse(PayrollRunResource::canViewAny());
         $this->assertFalse(EmployeeSettlementResource::canViewAny());

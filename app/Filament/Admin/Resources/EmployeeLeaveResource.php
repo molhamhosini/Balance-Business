@@ -91,7 +91,7 @@ class EmployeeLeaveResource extends Resource
             Infolists\Components\Section::make(fn (EmployeeLeave $r) => $r->typeLabel().' — '.$r->employee?->name)->columns(4)->schema([
                 Infolists\Components\TextEntry::make('employee.name_ar')->label(__('Employee'))->formatStateUsing(fn (EmployeeLeave $r) => $r->employee?->label)
                     ->url(fn (EmployeeLeave $r) => EmployeeResource::getUrl('view', ['record' => $r->employee_id])),
-                Infolists\Components\TextEntry::make('period')->label(__('Period'))->state(fn (EmployeeLeave $r) => $r->start_date->format('Y-m-d').' → '.$r->end_date->format('Y-m-d')),
+                Infolists\Components\TextEntry::make('period')->label(__('Period'))->state(fn (EmployeeLeave $r) => __('From :a to :b', ['a' => $r->start_date->format('Y-m-d'), 'b' => $r->end_date->format('Y-m-d')])),
                 Infolists\Components\TextEntry::make('days')->label(__('Days')),
                 Infolists\Components\TextEntry::make('status')->label(__('Status'))->badge()->formatStateUsing(fn ($state) => __(EmployeeLeave::STATUSES[$state] ?? $state))->color(fn ($state) => static::statusColor($state)),
                 Infolists\Components\TextEntry::make('return_date')->label(__('Actual return date'))->date('Y-m-d')->placeholder('—'),
@@ -130,7 +130,15 @@ class EmployeeLeaveResource extends Resource
                 Tables\Filters\SelectFilter::make('employee_id')->label(__('Employee'))->searchable()->options(fn () => ProChargeResource::employeeOptions()),
                 Tables\Filters\SelectFilter::make('type')->label(__('Leave type'))->options(fn () => collect(EmployeeLeave::TYPES)->map(fn ($t) => __($t[0]))->all()),
             ])
-            ->actions([static::approveAction(Tables\Actions\Action::class)->iconButton(), static::payTicketAction(Tables\Actions\Action::class)->iconButton(), Tables\Actions\EditAction::make()->iconButton()]);
+            ->actions([static::approveAction(Tables\Actions\Action::class)->iconButton(), static::payTicketAction(Tables\Actions\Action::class)->iconButton(),
+                static::printAction(Tables\Actions\Action::class)->iconButton(), Tables\Actions\EditAction::make()->iconButton()]);
+    }
+
+    /** The leave form on paper: request, balance, approvals and the return from leave. */
+    public static function printAction(string $class)
+    {
+        return $class::make('printLeave')->label(__('Print leave form'))->icon('heroicon-o-printer')->color('gray')
+            ->url(fn (EmployeeLeave $record) => route('leave.print', ['leave' => $record]), true);
     }
 
     public static function approveAction(string $class)

@@ -15,6 +15,7 @@ class ViewEmployeeLeave extends ViewRecord
         return [
             EmployeeLeaveResource::approveAction(Actions\Action::class)->after(fn () => $this->refreshFormData([])),
             EmployeeLeaveResource::payTicketAction(Actions\Action::class),
+            EmployeeLeaveResource::printAction(Actions\Action::class),
             EmployeeLeaveResource::cancelAction(Actions\Action::class),
             Actions\EditAction::make(),
         ];
