@@ -18,7 +18,7 @@
 @endphp
 <!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><title>{{ __('Advance form') }} — {{ $e->name }}</title>
+<head><meta charset="utf-8"><title>{{ __('Advance request') }} — {{ $e->name }}</title>
 <style>
 body{font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;color:#111;margin:20px auto;font-size:12.5px;max-width:780px}
 header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #0f766e;padding-bottom:6px;margin-bottom:8px}
@@ -40,7 +40,7 @@ table{width:100%;border-collapse:collapse}td,th{border:1px solid #cbd5e1;padding
 <button onclick="window.print()">{!! $b('Print') !!}</button>
 <header>
   <div>@if($c->logo_path)<img src="{{ \App\Support\LogoTrim::url($c->logo_path) }}" alt="" style="max-height:58px;max-width:200px;display:block;margin-bottom:4px">@endif<h1>{{ $c->name_ar }}</h1>@if($c->name_en)<div class="ltr" style="font-weight:600">{{ $c->name_en }}</div>@endif</div>
-  <div style="text-align:end"><h2>{!! $b('Advance form') !!}</h2>
+  <div style="text-align:end"><h2>{!! $b('Advance request') !!}</h2>
     <table class="meta">
       <tr><td>{!! $b('No.', [], true) !!}</td><td class="ltr"><b>ADV-{{ str_pad((string) $a->id, 5, '0', STR_PAD_LEFT) }}</b></td></tr>
       <tr><td>{!! $b('Date', [], true) !!}</td><td class="ltr">{{ $a->date->format('Y-m-d') }}</td></tr>
