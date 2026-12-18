@@ -47,10 +47,11 @@ table{width:100%;border-collapse:collapse}td,th{border:1px solid #cbd5e1;padding
 
 <table>
   <tr><th>{!! $b('Employee') !!}</th><td>{{ $e->name_ar }}@if($e->name_en)<span class="en" style="text-align:right">{{ $e->name_en }}</span>@endif</td><th>{!! $b('Code') !!}</th><td class="ltr">{{ $e->code }}</td></tr>
-  <tr><th>{!! $b('Job title') !!}</th><td>{{ $e->job_title ?? '—' }}</td><th>{!! $b('Hire date') !!}</th><td class="ltr">{{ $e->hire_date?->format('Y-m-d') ?? '—' }}</td></tr>
-  <tr><th>{!! $b('Leave type') !!}</th><td>{!! $b($l->typeLabelKey(), [], true) !!}</td><th>{!! $b('Days') !!}</th><td class="n">{{ $l->days }}</td></tr>
+  <tr><th>{!! $b('Job title') !!}</th><td>{{ $e->job_title ?? '—' }}</td><th>{!! $b('Nationality') !!}</th><td>{{ $e->nationality ?? '—' }}</td></tr>
+  <tr><th>{!! $b('Hire date') !!}</th><td class="ltr">{{ $e->hire_date?->format('Y-m-d') ?? '—' }}</td><th>{!! $b('Leave type') !!}</th><td>{!! $b($l->typeLabelKey(), [], true) !!}</td></tr>
   <tr><th>{!! $b('From') !!}</th><td class="ltr n">{{ $l->start_date->format('Y-m-d') }}</td><th>{!! $b('To') !!}</th><td class="ltr n">{{ $l->end_date->format('Y-m-d') }}</td></tr>
-  <tr><th>{!! $b('Return to work on') !!}</th><td class="ltr n">{{ $returnDue->format('Y-m-d') }}</td><th>{!! $b('Air ticket') !!}</th><td>{!! $b($l->with_ticket ? 'Yes' : 'No', [], true) !!}</td></tr>
+  <tr><th>{!! $b('Days') !!}</th><td class="n">{{ $l->days }}</td><th>{!! $b('Return to work on') !!}</th><td class="ltr n">{{ $returnDue->format('Y-m-d') }}</td></tr>
+  <tr><th>{!! $b('Air ticket') !!}</th><td colspan="3">{!! $b($l->with_ticket ? 'Yes' : 'No', [], true) !!}</td></tr>
   @if($annual)<tr><th>{!! $b('Annual leave balance') !!}</th><td colspan="3">{!! $b('Before', [], true) !!} <b class="n">{{ $fmt($before) }}</b> &nbsp;·&nbsp; {!! $b('After', [], true) !!} <b class="n">{{ $fmt($after) }}</b> {!! $b('days', [], true) !!}</td></tr>@endif
   @if($l->reason)<tr><th>{!! $b('Notes') !!}</th><td colspan="3">{{ $l->reason }}</td></tr>@endif
 </table>
