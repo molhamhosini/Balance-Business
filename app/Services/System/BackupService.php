@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
  */
 class BackupService
 {
-    public const TAGS = ['daily' => 'Daily', 'manual' => 'Manual', 'before-import' => 'Before import', 'before-restore' => 'Before restore'];
+    public const TAGS = ['daily' => 'Daily', 'manual' => 'Manual', 'before-import' => 'Before import', 'before-restore' => 'Before restore', 'before-reset' => 'Before reset'];
 
     public const KEEP_DAILY = 30;
     public const KEEP_TAGGED = 20;

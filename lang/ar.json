@@ -1760,5 +1760,7 @@
     "Taken": "المستخدم",
     "Balance before": "الرصيد قبل الإجازة",
     "Employee undertaking": "تعهّد الموظف",
-    "I undertake to return to work on :d. If I do not return on that date without an excuse accepted by the company, the company may take the action set out in the labour law and its internal rules.": "أتعهّد بالعودة إلى العمل في :d، وإذا لم أعد في هذا التاريخ دون عذر تقبله الشركة، يحقّ للشركة اتخاذ الإجراءات المنصوص عليها في قانون العمل وأنظمتها الداخلية."
+    "I undertake to return to work on :d. If I do not return on that date without an excuse accepted by the company, the company may take the action set out in the labour law and its internal rules.": "أتعهّد بالعودة إلى العمل في :d، وإذا لم أعد في هذا التاريخ دون عذر تقبله الشركة، يحقّ للشركة اتخاذ الإجراءات المنصوص عليها في قانون العمل وأنظمتها الداخلية.",
+    "Before reset": "قبل التصفير",
+    "Before resetting the system": "قبل تصفير النظام"
 }
