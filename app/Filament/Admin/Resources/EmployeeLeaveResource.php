@@ -137,7 +137,7 @@ class EmployeeLeaveResource extends Resource
     /** The leave form on paper: request, balance, approvals and the return from leave. */
     public static function printAction(string $class)
     {
-        return $class::make('printLeave')->label(__('Print leave form'))->icon('heroicon-o-printer')->color('gray')
+        return $class::make('printLeave')->label(__('Print leave request'))->icon('heroicon-o-printer')->color('gray')
             ->url(fn (EmployeeLeave $record) => route('leave.print', ['leave' => $record]), true);
     }
 

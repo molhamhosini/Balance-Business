@@ -49,6 +49,11 @@ class EmployeeLeave extends Model
         return self::TYPES[$type][1] ?? true;
     }
 
+    public function typeLabelKey(): string
+    {
+        return self::TYPES[$this->type][0] ?? $this->type;
+    }
+
     public function typeLabel(): string
     {
         return __(self::TYPES[$this->type][0] ?? $this->type);

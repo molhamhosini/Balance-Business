@@ -1748,5 +1748,7 @@
     "Installment": "القسط",
     "Deducted": "خُصم",
     "Accountant": "المحاسب",
-    "I, :e, acknowledge that I received an advance of :a from :c, and I authorise the company to deduct it from my salary in :n monthly installments starting with the salary of :m. If my service ends before it is repaid, the remaining balance is deducted from my end-of-service dues.": "أقرّ أنا :e بأنني استلمت سلفة قدرها :a من :c، وأفوّض الشركة باستقطاعها من راتبي على :n أقساط شهرية تبدأ من راتب شهر :m. وإذا انتهت خدمتي قبل سدادها يُخصم الرصيد المتبقي من مستحقات نهاية خدمتي."
+    "I, :e, acknowledge that I received an advance of :a from :c, and I authorise the company to deduct it from my salary in :n monthly installments starting with the salary of :m. If my service ends before it is repaid, the remaining balance is deducted from my end-of-service dues.": "أقرّ أنا :e بأنني استلمت سلفة قدرها :a من :c، وأفوّض الشركة باستقطاعها من راتبي على :n أقساط شهرية تبدأ من راتب شهر :m. وإذا انتهت خدمتي قبل سدادها يُخصم الرصيد المتبقي من مستحقات نهاية خدمتي.",
+    "Leave request": "طلب إجازة",
+    "Print leave request": "طباعة طلب الإجازة"
 }
