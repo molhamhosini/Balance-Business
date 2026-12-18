@@ -1750,5 +1750,15 @@
     "Accountant": "المحاسب",
     "I, :e, acknowledge that I received an advance of :a from :c, and I authorise the company to deduct it from my salary in :n monthly installments starting with the salary of :m. If my service ends before it is repaid, the remaining balance is deducted from my end-of-service dues.": "أقرّ أنا :e بأنني استلمت سلفة قدرها :a من :c، وأفوّض الشركة باستقطاعها من راتبي على :n أقساط شهرية تبدأ من راتب شهر :m. وإذا انتهت خدمتي قبل سدادها يُخصم الرصيد المتبقي من مستحقات نهاية خدمتي.",
     "Leave request": "طلب إجازة",
-    "Print leave request": "طباعة طلب الإجازة"
+    "Print leave request": "طباعة طلب الإجازة",
+    "Emirates ID no.": "رقم الهوية",
+    "Phone during leave": "رقم التواصل أثناء الإجازة",
+    "Address during leave": "العنوان أثناء الإجازة",
+    "Duties handed over to": "تُسلَّم المهام إلى",
+    "For human resources use": "لاستخدام شؤون الموظفين",
+    "Earned": "المستحق",
+    "Taken": "المستخدم",
+    "Balance before": "الرصيد قبل الإجازة",
+    "Employee undertaking": "تعهّد الموظف",
+    "I undertake to return to work on :d. If I do not return on that date without an excuse accepted by the company, the company may take the action set out in the labour law and its internal rules.": "أتعهّد بالعودة إلى العمل في :d، وإذا لم أعد في هذا التاريخ دون عذر تقبله الشركة، يحقّ للشركة اتخاذ الإجراءات المنصوص عليها في قانون العمل وأنظمتها الداخلية."
 }
