@@ -19,6 +19,7 @@ class CompanySetup
         'cheques_in' => '1119', 'cheques_out' => '2126', 'inventory' => '1141', 'cogs' => '5111',
         'freight_in' => '5120', 'purchase_returns' => '5113', 'depreciation' => '6510', 'asset_gain' => '4240', 'asset_loss' => '6630',
         'employee_receivables' => '1154',
+        'salaries_payable' => '2122', 'gratuity_payable' => '2123', 'basic_salaries' => '6115', 'allowances' => '6111', 'gratuity_expense' => '6112', 'leave_expense' => '6116',
     ];
 
     /** Fixed asset categories: [name_ar, name_en, asset, accumulated, life in months]. */
@@ -84,8 +85,13 @@ class CompanySetup
     {
         $activity ??= $company->branches()->orderBy('id')->value('activity') ?? 'slaughterhouse';
         $existing = Account::where('company_id', $company->id)->pluck('code')->all();
-        $missing = array_values(array_filter(ActivityAccounts::rows($activity), fn ($r) => ! in_array($r['code'], $existing, true) && in_array($r['code'], ['1119', '2126', '1154'], true)
+        $missing = array_values(array_filter(ActivityAccounts::rows($activity), fn ($r) => ! in_array($r['code'], $existing, true) && in_array($r['code'], ['1119', '2126', '1154', '6115', '6116'], true)
             && in_array($r['parent'], $existing, true))); // a custom chart without the parent keeps its own accounts
+        $missing = array_values(array_filter($missing, function ($r) use ($company) { // a parent that already has postings or is at the last level cannot take children
+            $parent = Account::where('company_id', $company->id)->where('code', $r['parent'])->first();
+
+            return $parent && $parent->level < 4 && ! $parent->lines()->exists();
+        }));
         if ($missing) {
             $this->importer->import($company, $missing, 'activity');
         }

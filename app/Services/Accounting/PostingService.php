@@ -174,7 +174,7 @@ class PostingService
             $period = $this->validate($entry);
 
             $type = match ($entry->type) {
-                'voucher', 'invoice', 'transfer', 'cheque', 'stock', 'depreciation', 'asset' => null, // numbered by the source document
+                'voucher', 'invoice', 'transfer', 'cheque', 'stock', 'depreciation', 'asset', 'payroll', 'settlement' => null, // numbered by the source document
                 'reversal' => 'REV',
                 'opening' => 'OPN',
                 'closing' => 'CLS',

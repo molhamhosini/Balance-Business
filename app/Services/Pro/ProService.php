@@ -192,7 +192,7 @@ class ProService
         return mb_substr(implode(' — ', $parts).($c->authority ? ' ('.$c->authority.')' : ''), 0, 255);
     }
 
-    private function employeeParty(?Employee $employee): Party
+    public function employeeParty(?Employee $employee): Party
     {
         if (! $employee) {
             throw new AccountingException(__('Choose the employee.'));
@@ -209,12 +209,12 @@ class ProService
         return $this->branchId($c->company_id, $c->branch_id ?? $c->vehicle?->branch_id ?? $c->employee?->branch_id);
     }
 
-    private function branchId(int $companyId, ?int $preferred): int
+    public function branchId(int $companyId, ?int $preferred): int
     {
         return $preferred ?? Branch::where('company_id', $companyId)->orderBy('id')->value('id');
     }
 
-    private function draftVoucher(int $companyId, int $branchId, string $type, int $counterId, ?Party $party, $amount, array $data, User $user, ?string $partyName, string $description): Voucher
+    public function draftVoucher(int $companyId, int $branchId, string $type, int $counterId, ?Party $party, $amount, array $data, User $user, ?string $partyName, string $description): Voucher
     {
         $cash = Account::where('company_id', $companyId)->whereKey($data['cash_account_id'] ?? 0)->postable()->first();
         if (! $cash || ! ($cash->is_cash || $cash->is_bank)) {
@@ -239,7 +239,7 @@ class ProService
     }
 
     /** The payment stands either way: a voucher that cannot be posted now stays a draft for the accountants. */
-    private function maybePost(Voucher $voucher, array $data, User $user): void
+    public function maybePost(Voucher $voucher, array $data, User $user): void
     {
         $this->postError = null;
         if (($data['post'] ?? false) && $user->can(Perm::VOUCHERS_POST)) {

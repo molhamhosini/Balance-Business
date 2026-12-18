@@ -38,6 +38,8 @@ final class Perm
     public const ASSETS_DEPRECIATE = 'assets.depreciate';
     public const PRO_VIEW = 'pro.view';
     public const PRO_MANAGE = 'pro.manage';
+    public const PAYROLL_VIEW = 'payroll.view';
+    public const PAYROLL_MANAGE = 'payroll.manage';
 
     public const LABELS = [
         self::ENTRIES_VIEW => 'عرض القيود',
@@ -73,13 +75,15 @@ final class Perm
         self::ASSETS_DEPRECIATE => 'تشغيل الإهلاك واستبعاد الأصول',
         self::PRO_VIEW => 'عرض الموظفين والمركبات والمخالفات والرسوم',
         self::PRO_MANAGE => 'إدارة الموظفين والمركبات وتسجيل المخالفات والرسوم ودفعها',
+        self::PAYROLL_VIEW => 'عرض الرواتب ومكافآت نهاية الخدمة',
+        self::PAYROLL_MANAGE => 'إعداد مسيّرات الرواتب والتسويات النهائية واعتمادها',
     ];
 
     public const ROLES = [
         'data_entry' => ['label' => 'مدخل بيانات', 'perms' => [self::INVENTORY_VIEW, self::INVENTORY_MANAGE, self::PARTIES_MANAGE, self::INVOICES_VIEW, self::INVOICES_DRAFT, self::ENTRIES_VIEW, self::ENTRIES_DRAFT, self::VOUCHERS_VIEW, self::VOUCHERS_DRAFT, self::REPORTS_LIMITED]],
         'accountant' => ['label' => 'محاسب', 'perms' => [self::BANKING_MANAGE, self::INVENTORY_VIEW, self::INVENTORY_MANAGE, self::INVENTORY_POST, self::ASSETS_MANAGE, self::PARTIES_MANAGE, self::INVOICES_VIEW, self::INVOICES_DRAFT, self::INVOICES_POST, self::EINVOICE_MANAGE, self::ENTRIES_VIEW, self::ENTRIES_DRAFT, self::ENTRIES_POST, self::VOUCHERS_VIEW, self::VOUCHERS_DRAFT, self::VOUCHERS_POST, self::ACCOUNTS_MANAGE, self::REPORTS_VIEW, self::REPORTS_LIMITED]],
-        'chief_accountant' => ['label' => 'رئيس الحسابات', 'perms' => [self::BANKING_MANAGE, self::INVENTORY_VIEW, self::INVENTORY_MANAGE, self::INVENTORY_POST, self::ASSETS_MANAGE, self::ASSETS_DEPRECIATE, self::PARTIES_MANAGE, self::INVOICES_VIEW, self::INVOICES_DRAFT, self::INVOICES_POST, self::INVOICES_CANCEL, self::CREDIT_LIMIT_OVERRIDE, self::EINVOICE_MANAGE, self::ENTRIES_VIEW, self::ENTRIES_DRAFT, self::ENTRIES_POST, self::ENTRIES_REVERSE, self::VOUCHERS_VIEW, self::VOUCHERS_DRAFT, self::VOUCHERS_POST, self::VOUCHERS_CANCEL, self::VOUCHERS_OVER_LIMIT, self::ACCOUNTS_MANAGE, self::PERIODS_CLOSE, self::PERIODS_REOPEN, self::YEAR_CLOSE, self::REPORTS_VIEW, self::REPORTS_LIMITED, self::AUDIT_VIEW, self::PRO_VIEW, self::PRO_MANAGE]],
-        'management' => ['label' => 'الإدارة', 'perms' => [self::INVENTORY_VIEW, self::INVOICES_VIEW, self::ENTRIES_VIEW, self::VOUCHERS_VIEW, self::REPORTS_VIEW, self::REPORTS_LIMITED, self::AUDIT_VIEW, self::PRO_VIEW]],
+        'chief_accountant' => ['label' => 'رئيس الحسابات', 'perms' => [self::BANKING_MANAGE, self::INVENTORY_VIEW, self::INVENTORY_MANAGE, self::INVENTORY_POST, self::ASSETS_MANAGE, self::ASSETS_DEPRECIATE, self::PARTIES_MANAGE, self::INVOICES_VIEW, self::INVOICES_DRAFT, self::INVOICES_POST, self::INVOICES_CANCEL, self::CREDIT_LIMIT_OVERRIDE, self::EINVOICE_MANAGE, self::ENTRIES_VIEW, self::ENTRIES_DRAFT, self::ENTRIES_POST, self::ENTRIES_REVERSE, self::VOUCHERS_VIEW, self::VOUCHERS_DRAFT, self::VOUCHERS_POST, self::VOUCHERS_CANCEL, self::VOUCHERS_OVER_LIMIT, self::ACCOUNTS_MANAGE, self::PERIODS_CLOSE, self::PERIODS_REOPEN, self::YEAR_CLOSE, self::REPORTS_VIEW, self::REPORTS_LIMITED, self::AUDIT_VIEW, self::PRO_VIEW, self::PRO_MANAGE, self::PAYROLL_VIEW, self::PAYROLL_MANAGE]],
+        'management' => ['label' => 'الإدارة', 'perms' => [self::INVENTORY_VIEW, self::INVOICES_VIEW, self::ENTRIES_VIEW, self::VOUCHERS_VIEW, self::REPORTS_VIEW, self::REPORTS_LIMITED, self::AUDIT_VIEW, self::PRO_VIEW, self::PAYROLL_VIEW]],
         // Government relations (PRO) and vehicles only: no accounting screens. Paying a fine or fee drafts a payment voucher for the accountants.
         'pro_officer' => ['label' => 'مسؤول العلاقات الحكومية والمركبات', 'perms' => [self::PRO_VIEW, self::PRO_MANAGE]],
         'system_admin' => ['label' => 'مدير النظام', 'perms' => [self::SETTINGS_MANAGE, self::USERS_MANAGE]],

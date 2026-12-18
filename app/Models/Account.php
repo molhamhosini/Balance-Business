@@ -39,6 +39,12 @@ class Account extends Model
         'asset_gain' => 'أرباح بيع أصول',
         'asset_loss' => 'خسائر بيع أصول',
         'employee_receivables' => 'ذمم وسلف الموظفين',
+        'salaries_payable' => 'رواتب مستحقة الدفع',
+        'gratuity_payable' => 'مخصص مكافأة نهاية الخدمة',
+        'basic_salaries' => 'الرواتب الأساسية',
+        'allowances' => 'البدلات والمزايا',
+        'gratuity_expense' => 'مصروف مكافأة نهاية الخدمة',
+        'leave_expense' => 'رواتب الإجازات وتذاكر السفر',
     ];
 
     protected $guarded = ['id'];

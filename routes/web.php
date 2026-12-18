@@ -80,7 +80,7 @@ Route::middleware(['web', 'auth', '2fa'])->group(function () {
 
     // Private copies of employee / vehicle / company documents and fine receipts (government relations).
     Route::get('/pro/{type}/{id}/file/{key}', function (string $type, int $id, string $key) {
-        $model = ['employee' => \App\Models\Employee::class, 'vehicle' => \App\Models\Vehicle::class, 'charge' => \App\Models\ProCharge::class, 'document' => \App\Models\CompanyDocument::class][$type] ?? abort(404);
+        $model = ['employee' => \App\Models\Employee::class, 'vehicle' => \App\Models\Vehicle::class, 'charge' => \App\Models\ProCharge::class, 'document' => \App\Models\CompanyDocument::class, 'leave' => \App\Models\EmployeeLeave::class][$type] ?? abort(404);
         $record = $model::findOrFail($id);
         abort_unless(auth()->user()->canAccessTenant($record->company) && auth()->user()->can(\App\Support\Perm::PRO_VIEW), 403);
         $path = $record->files[$key] ?? null;
@@ -89,7 +89,20 @@ Route::middleware(['web', 'auth', '2fa'])->group(function () {
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
         return \App\Support\Security\SafeFile::serve($disk, $path, $type.'-'.$id.'-'.$key.'.'.$ext, in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true));
-    })->whereIn('type', ['employee', 'vehicle', 'charge', 'document'])->where('key', '[a-z_]+')->name('pro.file');
+    })->whereIn('type', ['employee', 'vehicle', 'charge', 'document', 'leave'])->where('key', '[a-z_]+')->name('pro.file');
+
+    // Payroll register and payslips, end-of-service settlement: printed from the browser.
+    Route::get('/payroll/{run}/print', function (\App\Models\PayrollRun $run) {
+        abort_unless(auth()->user()->canAccessTenant($run->company) && auth()->user()->can(\App\Support\Perm::PAYROLL_VIEW), 403);
+
+        return view('print.payroll', ['run' => $run->load(['company', 'branch', 'lines.employee', 'creator', 'approver', 'journalEntry']), 'slips' => request()->boolean('slips'),
+            'only' => request()->integer('employee') ?: null]);
+    })->name('payroll.print');
+    Route::get('/settlements/{settlement}/print', function (\App\Models\EmployeeSettlement $settlement) {
+        abort_unless(auth()->user()->canAccessTenant($settlement->company) && auth()->user()->can(\App\Support\Perm::PAYROLL_VIEW), 403);
+
+        return view('print.settlement', ['s' => $settlement->load(['company', 'employee', 'creator', 'journalEntry'])]);
+    })->name('settlement.print');
 
     Route::get('/cheques/{voucher}/image', function (\App\Models\Voucher $voucher) {
         abort_unless(auth()->user()->canAccessTenant($voucher->company) && auth()->user()->can(\App\Support\Perm::VOUCHERS_VIEW), 403);
