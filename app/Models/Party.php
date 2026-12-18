@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  */
 class Party extends Model
 {
-    public const TYPES = ['customer' => 'عميل', 'supplier' => 'مورد'];
+    /** Employees are a sub-ledger too (employee receivables, 1154): fines charged to them, advances. */
+    public const TYPES = ['customer' => 'عميل', 'supplier' => 'مورد', 'employee' => 'موظف'];
 
     protected $guarded = ['id'];
 

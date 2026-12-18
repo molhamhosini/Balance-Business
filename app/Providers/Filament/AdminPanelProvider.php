@@ -59,6 +59,7 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make()->label(fn () => __('Accounting'))->collapsed(),
                 NavigationGroup::make()->label(fn () => __('Reports'))->collapsed(),
                 NavigationGroup::make()->label(fn () => __('Control and reconciliation'))->collapsed(),
+                NavigationGroup::make()->label(fn () => __('Government relations and vehicles'))->collapsed(),
                 NavigationGroup::make()->label(fn () => __('Configuration'))->collapsed(),
             ])
             ->userMenuItems([

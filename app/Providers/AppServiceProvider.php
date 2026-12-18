@@ -19,7 +19,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // One per request, so a page can read why "post now" left a voucher as a draft.
+        $this->app->scoped(\App\Services\Pro\ProService::class);
     }
 
     /**

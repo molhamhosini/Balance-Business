@@ -19,8 +19,12 @@ class ReminderBell extends Component
 
     public function render()
     {
-        $n = auth()->user() ? UserNote::dueCount(auth()->user(), $this->companyId) : 0;
+        $u = auth()->user();
+        $n = $u ? UserNote::dueCount($u, $this->companyId) : 0;
+        // Documents to renew (government relations) count too; with no note due the bell opens the renewals page.
+        $renew = $u && $this->companyId && $u->can(\App\Support\Perm::PRO_VIEW) ? \App\Services\Pro\Renewals::count($this->companyId) : 0;
+        $url = $n === 0 && $renew > 0 ? \App\Filament\Admin\Pages\Renewals::getUrl() : $this->url;
 
-        return view('livewire.reminder-bell', ['n' => $n]);
+        return view('livewire.reminder-bell', ['n' => $n + $renew, 'href' => $url]);
     }
 }

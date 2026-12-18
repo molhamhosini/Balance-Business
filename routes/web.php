@@ -78,6 +78,19 @@ Route::middleware(['web', 'auth', '2fa'])->group(function () {
         return \App\Support\Security\SafeFile::serve($disk, $note->file_path, $note->file_name, $note->isImage());
     })->name('note.file');
 
+    // Private copies of employee / vehicle / company documents and fine receipts (government relations).
+    Route::get('/pro/{type}/{id}/file/{key}', function (string $type, int $id, string $key) {
+        $model = ['employee' => \App\Models\Employee::class, 'vehicle' => \App\Models\Vehicle::class, 'charge' => \App\Models\ProCharge::class, 'document' => \App\Models\CompanyDocument::class][$type] ?? abort(404);
+        $record = $model::findOrFail($id);
+        abort_unless(auth()->user()->canAccessTenant($record->company) && auth()->user()->can(\App\Support\Perm::PRO_VIEW), 403);
+        $path = $record->files[$key] ?? null;
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless(is_string($path) && $path !== '' && $disk->exists($path), 404);
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return \App\Support\Security\SafeFile::serve($disk, $path, $type.'-'.$id.'-'.$key.'.'.$ext, in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true));
+    })->whereIn('type', ['employee', 'vehicle', 'charge', 'document'])->where('key', '[a-z_]+')->name('pro.file');
+
     Route::get('/cheques/{voucher}/image', function (\App\Models\Voucher $voucher) {
         abort_unless(auth()->user()->canAccessTenant($voucher->company) && auth()->user()->can(\App\Support\Perm::VOUCHERS_VIEW), 403);
         $disk = \Illuminate\Support\Facades\Storage::disk('local');

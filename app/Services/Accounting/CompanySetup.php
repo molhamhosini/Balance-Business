@@ -18,6 +18,7 @@ class CompanySetup
         'customers' => '1131', 'suppliers' => '2111', 'banks' => '1120',
         'cheques_in' => '1119', 'cheques_out' => '2126', 'inventory' => '1141', 'cogs' => '5111',
         'freight_in' => '5120', 'purchase_returns' => '5113', 'depreciation' => '6510', 'asset_gain' => '4240', 'asset_loss' => '6630',
+        'employee_receivables' => '1154',
     ];
 
     /** Fixed asset categories: [name_ar, name_en, asset, accumulated, life in months]. */
@@ -83,7 +84,8 @@ class CompanySetup
     {
         $activity ??= $company->branches()->orderBy('id')->value('activity') ?? 'slaughterhouse';
         $existing = Account::where('company_id', $company->id)->pluck('code')->all();
-        $missing = array_values(array_filter(ActivityAccounts::rows($activity), fn ($r) => ! in_array($r['code'], $existing, true) && in_array($r['code'], ['1119', '2126'], true)));
+        $missing = array_values(array_filter(ActivityAccounts::rows($activity), fn ($r) => ! in_array($r['code'], $existing, true) && in_array($r['code'], ['1119', '2126', '1154'], true)
+            && in_array($r['parent'], $existing, true))); // a custom chart without the parent keeps its own accounts
         if ($missing) {
             $this->importer->import($company, $missing, 'activity');
         }
