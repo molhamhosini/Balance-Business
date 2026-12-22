@@ -123,6 +123,17 @@ Route::middleware(['web', 'auth', '2fa'])->group(function () {
         return \App\Support\Security\SafeFile::serve($disk, $voucher->cheque_image_path, 'cheque-'.$voucher->cheque_number.'.'.$ext, true);
     })->name('cheque.image');
 
+    // The payment receipt attached to the government relations transaction a voucher pays.
+    Route::get('/vouchers/{voucher}/receipt', function (\App\Models\Voucher $voucher) {
+        abort_unless(auth()->user()->canAccessTenant($voucher->company) && auth()->user()->can(\App\Support\Perm::VOUCHERS_VIEW), 403);
+        $path = $voucher->attachedReceipt();
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($path && $disk->exists($path), 404);
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return \App\Support\Security\SafeFile::serve($disk, $path, 'receipt-'.$voucher->id.'.'.$ext, in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true));
+    })->name('voucher.receipt');
+
     // Invoice on pre-printed continuous paper (dot matrix): data only, or a preview over the form.
     Route::get('/invoices/{invoice}/continuous', function (\App\Models\Invoice $invoice) {
         abort_unless(auth()->user()->canAccessTenant($invoice->company) && auth()->user()->can(\App\Support\Perm::INVOICES_VIEW), 403);

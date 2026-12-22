@@ -190,6 +190,16 @@ class VoucherResource extends Resource
                 Infolists\Components\TextEntry::make('creator.name')->label(__('Entered by')),
                 Infolists\Components\TextEntry::make('poster.name')->label(__('Posted by'))->placeholder('—'),
             ]),
+            Infolists\Components\Section::make(__('Attached payment receipt'))->icon('heroicon-o-paper-clip')->collapsible()
+                ->visible(fn (Voucher $r) => $r->attachedReceipt() !== null)->schema([
+                    Infolists\Components\ViewEntry::make('receipt')->hiddenLabel()->view('filament.components.voucher-receipt')
+                        ->state(fn (Voucher $r) => [
+                            'url' => route('voucher.receipt', $r),
+                            'image' => in_array(strtolower(pathinfo((string) $r->attachedReceipt(), PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'webp'], true),
+                            'source' => $r->proCharge() ? trim($r->proCharge()->kindLabel().' '.($r->proCharge()->authority ? '('.$r->proCharge()->authority.')' : '')) : null,
+                            'source_url' => auth()->user()->can(\App\Support\Perm::PRO_VIEW) && $r->proCharge() ? \App\Filament\Admin\Resources\ProChargeResource::getUrl('view', ['record' => $r->proCharge()]) : null,
+                        ]),
+                ]),
             Infolists\Components\Section::make(__('Journal items'))->visible(fn (Voucher $r) => $r->journalEntry !== null)->schema([
                 Infolists\Components\ViewEntry::make('lines_table')->hiddenLabel()->view('filament.components.entry-lines')->state(fn (Voucher $r) => $r->journalEntry?->lines()->with(['account', 'taxCode'])->get()),
             ]),

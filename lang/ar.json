@@ -1774,5 +1774,8 @@
     "This may be a duplicate": "قد يكون هذا السجل مكررًا",
     ":f :v is already used by :e.": ":f :v مستخدم في :e.",
     "Save it anyway?": "هل تريد الحفظ على أي حال؟",
-    "Save anyway": "حفظ على أي حال"
+    "Save anyway": "حفظ على أي حال",
+    "Attached payment receipt": "إيصال الدفع المرفق",
+    "Open the receipt": "فتح الإيصال",
+    "From the transaction": "من المعاملة"
 }

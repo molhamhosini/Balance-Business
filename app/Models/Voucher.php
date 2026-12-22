@@ -46,6 +46,20 @@ class Voucher extends Model
     public function chequeEntry(): BelongsTo { return $this->belongsTo(JournalEntry::class, 'cheque_entry_id'); }
     public function costCenter(): BelongsTo { return $this->belongsTo(CostCenter::class); }
     public function journalEntry(): BelongsTo { return $this->belongsTo(JournalEntry::class); }
+
+    /** The government relations fine or fee this voucher pays (or recovers from the employee), if any. */
+    public function proCharge(): ?ProCharge
+    {
+        return once(fn () => ProCharge::where('voucher_id', $this->id)->orWhere('recovery_voucher_id', $this->id)->orderBy('id')->first());
+    }
+
+    /** Path of the payment receipt attached to that transaction, if any. */
+    public function attachedReceipt(): ?string
+    {
+        $path = $this->proCharge()?->files['receipt'] ?? null;
+
+        return is_string($path) && $path !== '' ? $path : null;
+    }
     public function creator(): BelongsTo { return $this->belongsTo(User::class, 'created_by'); }
     public function poster(): BelongsTo { return $this->belongsTo(User::class, 'posted_by'); }
     public function attachments(): MorphMany { return $this->morphMany(Attachment::class, 'attachable'); }
