@@ -42,7 +42,8 @@ class AccountResource extends Resource
 
     public static function canDelete(Model $record): bool
     {
-        return auth()->user()->can(Perm::ACCOUNTS_MANAGE) && ! $record->lines()->exists() && ! $record->children()->exists() && ! $record->system_key;
+        return auth()->user()->can(Perm::ACCOUNTS_MANAGE) && ! $record->lines()->exists() && ! $record->children()->exists() && ! $record->system_key
+            && ! \App\Models\Party::where('account_id', $record->id)->exists();
     }
 
     public static function form(Form $form): Form
@@ -51,11 +52,21 @@ class AccountResource extends Resource
             Forms\Components\Section::make()->columns(3)->schema([
                 Forms\Components\Select::make('parent_id')->label(__('Parent account'))
                     ->options(fn () => Account::where('company_id', Filament::getTenant()->id)->where('level', '<', 4)->orderBy('code')->get()->mapWithKeys(fn ($a) => [$a->id => str_repeat('— ', $a->level - 1).$a->label]))
-                    ->searchable()->required()->live()->disabledOn('edit')
-                    ->afterStateUpdated(fn (Set $set, $state) => $state ? $set('code', Account::suggestCode(Account::find($state))) : null),
+                    ->searchable()->live()->disabledOn('edit')
+                    ->placeholder(__('None: a main account'))->helperText(__('Leave empty to add a main account at the first level.'))
+                    ->afterStateUpdated(function (Set $set, $state) {
+                        if ($parent = $state ? Account::find($state) : null) {
+                            $set('code', Account::suggestCode($parent));
+                            $set('nature', $parent->nature);
+                            $set('statement', $parent->statement);
+                        }
+                    }),
                 Forms\Components\TextInput::make('code')->label(__('Code'))->required()->disabledOn('edit')
                     ->rule(fn (Get $get) => function ($attr, $value, $fail) use ($get) {
                         $parent = Account::find($get('parent_id'));
+                        if (! preg_match('/^[0-9][0-9-]*$/', (string) $value)) {
+                            $fail(__('The code must be digits.'));
+                        }
                         if ($parent && ! str_starts_with($value, rtrim($parent->code, '0') ?: $parent->code[0])) {
                             $fail(__('The code must start with the parent code.'));
                         }
@@ -63,8 +74,11 @@ class AccountResource extends Resource
                             $fail(__('This code already exists.'));
                         }
                     }),
-                Forms\Components\Select::make('nature')->label(__('Normal balance'))->options(['debit' => __('Debit'), 'credit' => __('Credit')])->required()
+                Forms\Components\Select::make('nature')->label(__('Normal balance'))->options(fn () => collect(Account::NATURES)->map(fn ($l) => __($l))->all())->required()
                     ->default(fn (Get $get) => Account::find($get('parent_id'))?->nature),
+                Forms\Components\Select::make('statement')->label(__('Account type'))->options(fn () => collect(Account::STATEMENTS)->map(fn ($l) => __($l))->all())->required()
+                    ->default(fn (Get $get) => Account::find($get('parent_id'))?->statement)
+                    ->helperText(__('A balance sheet account carries its balance forward; an income statement account is closed to retained earnings at year end.')),
                 Forms\Components\TextInput::make('name_ar')->label(__('Arabic name'))->required(),
                 Forms\Components\TextInput::make('name_en')->label(__('English name')),
                 Forms\Components\TextInput::make('statement_line')->label(__('Financial statement line')),
@@ -100,7 +114,8 @@ class AccountResource extends Resource
                 Tables\Columns\TextColumn::make('name_en')->label(fn () => app()->getLocale() === 'en' ? __('Arabic name') : __('English name'))
                     ->state(fn (Account $r) => app()->getLocale() === 'en' ? $r->name_ar : $r->name_en)->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('class')->label(__('Class'))->badge()->color('gray')->formatStateUsing(fn ($state) => __(Account::CLASSES[$state] ?? $state))->toggleable(),
-                Tables\Columns\TextColumn::make('nature')->label(__('Normal balance'))->formatStateUsing(fn ($state) => $state === 'debit' ? __('Debit') : __('Credit'))->toggleable(),
+                Tables\Columns\TextColumn::make('nature')->label(__('Normal balance'))->formatStateUsing(fn ($state) => __(Account::NATURES[$state] ?? $state))->toggleable(),
+                Tables\Columns\TextColumn::make('statement')->label(__('Account type'))->formatStateUsing(fn ($state) => __(Account::STATEMENTS[$state] ?? $state))->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('balance')->label(__('Balance'))->alignEnd()
                     ->state(function (Account $r) use ($balances) {
                         $all = $balances();

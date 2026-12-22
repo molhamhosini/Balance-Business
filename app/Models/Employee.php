@@ -42,6 +42,9 @@ class Employee extends Model
         static::updated(function (Employee $e) {
             if ($e->party && $e->wasChanged(['name_ar', 'name_en', 'phone'])) { // the account keeps the employee's name
                 $e->party->update(['name_ar' => $e->name_ar, 'name_en' => $e->name_en, 'phone' => $e->phone]);
+                if ($e->party->account?->parent?->system_key === 'employee_accounts') {
+                    $e->party->account->update(['name_ar' => $e->name_ar, 'name_en' => $e->name_en]);
+                }
             }
         });
         static::creating(function (Employee $e) {

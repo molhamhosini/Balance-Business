@@ -1762,5 +1762,17 @@
     "Employee undertaking": "تعهّد الموظف",
     "I undertake to return to work on :d. If I do not return on that date without an excuse accepted by the company, the company may take the action set out in the labour law and its internal rules.": "أتعهّد بالعودة إلى العمل في :d، وإذا لم أعد في هذا التاريخ دون عذر تقبله الشركة، يحقّ للشركة اتخاذ الإجراءات المنصوص عليها في قانون العمل وأنظمتها الداخلية.",
     "Before reset": "قبل التصفير",
-    "Before resetting the system": "قبل تصفير النظام"
+    "Before resetting the system": "قبل تصفير النظام",
+    "Debit and credit": "مدين ودائن",
+    "Account type": "نوع الحساب",
+    "A balance sheet account carries its balance forward; an income statement account is closed to retained earnings at year end.": "حساب الميزانية يُرحَّل رصيده إلى السنة التالية، وحساب قائمة الدخل يُقفل في الأرباح المبقاة في نهاية السنة.",
+    "No free code is left under :c.": "لا يوجد رمز متاح تحت الحساب :c.",
+    "This account belongs to a customer, supplier or employee card and cannot be deleted.": "هذا الحساب مرتبط ببطاقة عميل أو مورد أو موظف ولا يمكن حذفه.",
+    "None: a main account": "بدون: حساب رئيسي",
+    "Leave empty to add a main account at the first level.": "اتركه فارغًا لإضافة حساب رئيسي في المستوى الأول.",
+    "The code must be digits.": "يجب أن يتكوّن الرمز من أرقام.",
+    "This may be a duplicate": "قد يكون هذا السجل مكررًا",
+    ":f :v is already used by :e.": ":f :v مستخدم في :e.",
+    "Save it anyway?": "هل تريد الحفظ على أي حال؟",
+    "Save anyway": "حفظ على أي حال"
 }

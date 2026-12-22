@@ -16,7 +16,12 @@ class Account extends Model
     ];
 
     /** Fixed first level (requirements §2). */
-    public const ROOT_CLASS = ['1' => 'asset', '2' => 'liability', '3' => 'equity', '4' => 'revenue', '5' => 'cogs', '6' => 'expense'];
+    public const ROOT_CLASS = ['1' => 'asset', '2' => 'liability', '3' => 'equity', '4' => 'revenue', '5' => 'cogs', '6' => 'expense', '7' => 'asset'];
+
+    /** Normal balance; "both" is for accounts that may run either way (current accounts). */
+    public const NATURES = ['debit' => 'Debit', 'credit' => 'Credit', 'both' => 'Debit and credit'];
+
+    public const STATEMENTS = ['balance_sheet' => 'Balance sheet', 'income_statement' => 'Income statement'];
 
     public const SYSTEM_KEYS = [
         'vat_output' => 'ضريبة المخرجات',
@@ -41,6 +46,7 @@ class Account extends Model
         'employee_receivables' => 'ذمم وسلف الموظفين',
         'salaries_payable' => 'رواتب مستحقة الدفع',
         'gratuity_payable' => 'مخصص مكافأة نهاية الخدمة',
+        'employee_accounts' => 'الحسابات الجارية للموظفين',
         'basic_salaries' => 'الرواتب الأساسية',
         'allowances' => 'البدلات والمزايا',
         'gratuity_expense' => 'مصروف مكافأة نهاية الخدمة',
@@ -75,6 +81,22 @@ class Account extends Model
             }
         });
 
+        // the class follows the statement chosen for the account, so it lands on the right report and year closing
+        static::saving(function (Account $a) {
+            if (! $a->class) { // from the parent, or from the first digit of a main account (1 assets … 7 employees)
+                $a->class = $a->parent_id ? Account::whereKey($a->parent_id)->value('class') : (self::ROOT_CLASS[$a->code[0] ?? ''] ?? null);
+            }
+            $balance = in_array($a->class, ['asset', 'liability', 'equity'], true);
+            if ($a->statement === 'balance_sheet' && ! $balance) {
+                $a->class = $a->nature === 'credit' ? 'liability' : 'asset';
+            } elseif ($a->statement === 'income_statement' && $balance) {
+                $a->class = $a->nature === 'credit' ? 'revenue' : 'expense';
+            } elseif (! $a->class) {
+                $a->class = $a->nature === 'credit' ? 'liability' : 'asset';
+            }
+            $a->statement ??= in_array($a->class, ['asset', 'liability', 'equity'], true) ? 'balance_sheet' : 'income_statement';
+        });
+
         static::created(function (Account $a) {
             if ($a->parent_id) {
                 Account::whereKey($a->parent_id)->update(['is_postable' => false]);
@@ -90,6 +112,9 @@ class Account extends Model
             }
             if ($a->system_key) {
                 throw new AccountingException(__('This account is bound to a system setting and cannot be deleted.'));
+            }
+            if (Party::where('account_id', $a->id)->exists()) {
+                throw new AccountingException(__('This account belongs to a customer, supplier or employee card and cannot be deleted.'));
             }
         });
 
