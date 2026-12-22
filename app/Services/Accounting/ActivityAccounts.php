@@ -55,6 +55,7 @@ class ActivityAccounts
             ['5153', 'تكلفة التغليف والتعبئة', 'Packaging Used', '5150', 'debit', 'restaurant'],
             ['5154', 'هالك وتالف الطعام', 'Food Waste', '5150', 'debit', 'restaurant'],
             // Operating expenses
+            ['6240', 'اشتراكات التطبيقات والمواقع الإلكترونية', 'Apps and Websites Subscriptions', '6200', 'debit', 'all'],
             ['6340', 'عمولات منصات التوصيل', 'Delivery Platform Commissions', '6300', 'debit', 'restaurant'],
             ['6350', 'مصروف التغليف', 'Packaging Expense', '6300', 'debit', 'slaughterhouse'],
             ['6470', 'الضيافة', 'Hospitality', '6400', 'debit', 'all', ['is_non_deductible' => true]],
