@@ -125,7 +125,7 @@ class EmployeeResource extends Resource
             ]))),
             Infolists\Components\Section::make(__('Employee account'))->compact()->columns(3)->schema([
                 Infolists\Components\TextEntry::make('party.code')->label(__('Account in the chart of accounts'))
-                    ->state(fn (Employee $record) => $record->party ? $record->party->code.' · '.$record->party->account?->label : __('Awaiting an accountant\'s approval'))
+                    ->state(fn (Employee $record) => $record->party ? ($record->party->account?->label ?? $record->party->code) : __('Awaiting an accountant\'s approval'))
                     ->badge()->color(fn (Employee $record) => $record->party_id ? 'success' : 'warning'),
                 Infolists\Components\TextEntry::make('account_hint')->hiddenLabel()->columnSpan(2)
                     ->state(fn (Employee $record) => $record->party_id

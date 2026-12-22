@@ -18,7 +18,7 @@ class CreateAccount extends CreateRecord
     {
         parent::mount();
         if ($parent = Account::find(request('parent'))) {
-            $this->form->fill(['parent_id' => $parent->id, 'code' => Account::suggestCode($parent), 'nature' => $parent->nature, 'is_active' => true]);
+            $this->form->fill(['parent_id' => $parent->id, 'code' => Account::suggestCode($parent), 'nature' => $parent->nature, 'statement' => $parent->statement, 'is_active' => true]);
         }
     }
 

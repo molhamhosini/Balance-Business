@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  */
 class Party extends Model
 {
-    /** Employees are a sub-ledger too (employee receivables, 1154): fines charged to them, advances. */
+    /** Employees are a sub-ledger too (each has its own account under 7000): fines charged to them, advances. */
     public const TYPES = ['customer' => 'عميل', 'supplier' => 'مورد', 'employee' => 'موظف'];
 
     protected $guarded = ['id'];

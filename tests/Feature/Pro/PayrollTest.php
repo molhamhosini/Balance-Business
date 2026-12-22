@@ -133,12 +133,12 @@ class PayrollTest extends AccountingTestCase
         $this->assertSame(['approved', 'PAY-2026-00001'], [$run->status, $run->journalEntry->number]);
         $gratuity = round(Entitlements::gratuity($a->fresh(), '2026-11-30')['amount'] / 100, 2);
         $this->assertSame([
-            '1154' => [0.0, 400.0],
             '2122' => [0.0, 4483.33],
             '2123' => [0.0, $gratuity],
             '6111' => [1150.0, 0.0],
             '6112' => [$gratuity, 0.0],
             '6115' => [3733.33, 0.0],
+            '7001' => [0.0, 400.0],
         ], $this->entryLines($run->journal_entry_id));
         $this->assertSame('400.00', $adv->fresh()->deducted);
         $this->assertSame(80000, $a->fresh()->balanceCents(), 'advance 1200 less the 400 installment');
@@ -231,11 +231,11 @@ class PayrollTest extends AccountingTestCase
         $s = $svc->approve($s, $this->chief);
         $this->assertSame('EOS-2026-00001', $s->journalEntry->number);
         $this->assertSame([
-            '1154' => [0.0, 500.0],
             '2122' => [0.0, $net],
             '2123' => [round($g['amount'] / 100, 2), 0.0],
             '6115' => [1000.0, 0.0],
             '6116' => [round($l['value'] / 100, 2), 0.0],
+            '7001' => [0.0, 500.0],
         ], $this->entryLines($s->journal_entry_id));
         $this->assertSame(['left', '2026-11-30'], [$e->fresh()->status, $e->fresh()->left_date->toDateString()]);
         $this->assertSame(0, $e->fresh()->balanceCents());

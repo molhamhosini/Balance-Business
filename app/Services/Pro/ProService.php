@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Government relations money: fines and fees, employee advances and what employees pay back.
- * Each employee has an account (a sub-ledger under employee receivables, 1154-0001 …) once an accountant
+ * Each employee has an account in the chart of accounts (under 7000, code 7001 …) once an accountant
  * approves it. Vouchers are drafted for the accountants to post; a user who may post vouchers can post at once.
  */
 class ProService
@@ -44,7 +44,7 @@ class ProService
         return $q()->where('code', '1112')->value('id') ?? $q()->where('is_cash', true)->orderBy('code')->value('id') ?? $q()->where('is_bank', true)->orderBy('code')->value('id');
     }
 
-    /** An accountant approves the employee's account: a sub-ledger on employee receivables, code 1154-0001 … */
+    /** An accountant approves the employee's account: a sub-account of 7000 «Employees current accounts» (7001, 7002 …) in the chart of accounts. */
     public function approveAccount(Employee $employee, User $user): Employee
     {
         $this->posting->authorize($user, Perm::ACCOUNTS_MANAGE);
@@ -54,18 +54,40 @@ class ProService
             if ($employee->party_id) {
                 return $employee;
             }
-            $control = $employee->company->systemAccount('employee_receivables')
-                ?? throw new AccountingException(__('The company has no employee receivables account (1154). Add it to the chart of accounts.'));
+            $account = static::createEmployeeAccount($employee);
             $party = Party::create([
-                'company_id' => $employee->company_id, 'type' => 'employee', 'code' => Party::nextCode($employee->company_id, 'employee', $control->code),
-                'name_ar' => $employee->name_ar, 'name_en' => $employee->name_en, 'phone' => $employee->phone, 'account_id' => $control->id,
+                'company_id' => $employee->company_id, 'type' => 'employee', 'code' => $account->code,
+                'name_ar' => $employee->name_ar, 'name_en' => $employee->name_en, 'phone' => $employee->phone, 'account_id' => $account->id,
                 'country' => 'AE', 'payment_terms_days' => 0, 'notes' => __('Employee account').' '.$employee->code,
             ]);
             $employee->forceFill(['party_id' => $party->id])->saveQuietly();
-            AuditLog::record('approved', $employee, null, ['account' => $party->code]);
+            AuditLog::record('approved', $employee, null, ['account' => $account->code]);
 
             return $employee;
         });
+    }
+
+    /** The employee's own account under 7000, with the next free code (7001, 7002 …). */
+    public static function createEmployeeAccount(Employee $employee): Account
+    {
+        $root = app(\App\Services\Accounting\CompanySetup::class)->employeeAccounts($employee->company);
+        $base = (int) $root->code;
+        $last = Account::where('company_id', $employee->company_id)->where('parent_id', $root->id)->lockForUpdate()->pluck('code')
+            ->map(fn ($c) => (int) $c)->filter(fn ($c) => $c > $base && $c < $base + 1000)->max() ?? $base;
+        $code = (string) ($last + 1);
+        while (Account::where('company_id', $employee->company_id)->where('code', $code)->exists()) {
+            $code = (string) ((int) $code + 1);
+        }
+        if ((int) $code >= $base + 1000) {
+            throw new AccountingException(__('No free code is left under :c.', ['c' => $root->code]));
+        }
+
+        return Account::create([
+            'company_id' => $employee->company_id, 'parent_id' => $root->id, 'code' => $code,
+            'name_ar' => $employee->name_ar, 'name_en' => $employee->name_en,
+            'class' => $root->class, 'nature' => 'both', 'statement' => 'balance_sheet', 'is_postable' => true, 'source' => 'system',
+            'notes' => __('Employee account').' '.$employee->code,
+        ]);
     }
 
     /**

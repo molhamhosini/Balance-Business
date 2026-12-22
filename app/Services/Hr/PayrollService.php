@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  * Monthly payroll on a 30-day month.
  *  generate: one line per employee on the job in the month: basic, allowances, absence (unpaid leave and the days
  *            before hiring / after leaving), the advance installments due. Lines stay editable while the run is a draft.
- *  approve:  posts PAY-YYYY-#####: Dr basic salaries (6115) and allowances (6111); Cr each employee's account (1154)
+ *  approve:  posts PAY-YYYY-#####: Dr basic salaries (6115) and allowances (6111); Cr each employee's account (7001 … under 7000)
  *            for deductions and Cr salaries payable (2122) for the net; plus the gratuity provision
  *            (Dr 6112 / Cr 2123) up to the liability of all employees at the month end.
  *  pay:      one payment voucher Dr salaries payable, Cr the bank / cash (draft unless the user can post).

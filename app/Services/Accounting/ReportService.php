@@ -192,6 +192,9 @@ class ReportService
             }
             $amount = $a->class === 'asset' ? $s['d'] - $s['c'] : $s['c'] - $s['d'];
             $head = $this->ancestorAtLevel($a, $accounts, 3);
+            if ($head->level < 3) { // a short branch (7000 employees current accounts) shows as one line
+                $head = $this->ancestorAtLevel($a, $accounts, 1);
+            }
             $term = $a->class === 'equity' ? null : $this->term($this->ancestorAtLevel($a, $accounts, 2));
             $groups[$a->class][$head->code] ??= ['label' => $head->code.' '.$head->name, 'amount' => 0, 'term' => $term];
             $groups[$a->class][$head->code]['amount'] += $amount;
@@ -502,7 +505,7 @@ class ReportService
             }
             $code = $a->code;
             $section = match (true) {
-                str_starts_with($code, '11'), str_starts_with($code, '21') => 'operating',
+                str_starts_with($code, '11'), str_starts_with($code, '21'), str_starts_with($code, '7') => 'operating',
                 str_starts_with($code, '1') => 'investing',
                 default => 'financing',
             };

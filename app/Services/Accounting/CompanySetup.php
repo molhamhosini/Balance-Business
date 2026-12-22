@@ -105,6 +105,7 @@ class CompanySetup
             \App\Models\Warehouse::firstOrCreate(['company_id' => $company->id, 'code' => $b->code], ['branch_id' => $b->id, 'name_ar' => 'مستودع '.$b->name_ar, 'name_en' => $b->name_en ? $b->name_en.' Store' : null]);
             \App\Models\CostCenter::firstOrCreate(['company_id' => $company->id, 'code' => $b->code], ['name_ar' => $b->name_ar, 'name_en' => $b->name_en]);
         }
+        $this->employeeAccounts($company);
         $exp = $acc('6510');
         foreach (self::ASSET_CATEGORIES as [$ar, $en, $asset, $accum, $life]) {
             $a = $acc($asset);
@@ -114,6 +115,25 @@ class CompanySetup
                     ['name_ar' => $ar, 'name_en' => $en, 'accumulated_account_id' => $d->id, 'expense_account_id' => $exp->id, 'useful_life_months' => $life]);
             }
         }
+    }
+
+    /** Main account 7000 «Employees current accounts» (balance sheet); each approved employee gets a sub-account 7001, 7002 … */
+    public function employeeAccounts(Company $company): Account
+    {
+        $root = Account::where('company_id', $company->id)->where('system_key', 'employee_accounts')->first()
+            ?? Account::where('company_id', $company->id)->where('code', '7000')->first();
+        if (! $root) {
+            $root = Account::create([
+                'company_id' => $company->id, 'parent_id' => null, 'code' => '7000', 'name_ar' => 'الحسابات الجارية للموظفين', 'name_en' => 'Employees current accounts',
+                'class' => 'asset', 'nature' => 'both', 'statement' => 'balance_sheet', 'is_postable' => false, 'source' => 'system',
+                'notes' => 'حساب رئيسي: يُنشأ تحته حساب لكل موظف عند اعتماده',
+            ]);
+        }
+        if ($root->system_key !== 'employee_accounts' && ! Account::where('company_id', $company->id)->where('system_key', 'employee_accounts')->exists()) {
+            $root->update(['system_key' => 'employee_accounts']);
+        }
+
+        return $root;
     }
 
     public function upgradeAll(): void

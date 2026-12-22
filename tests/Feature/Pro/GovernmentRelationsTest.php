@@ -124,10 +124,14 @@ class GovernmentRelationsTest extends AccountingTestCase
         } catch (AccountingException) {
         }
         $e = $this->service()->approveAccount($e, $this->accountant);
-        $this->assertSame('1154-0001', $e->party->code);
+        $this->assertSame('7001', $e->party->code);
         $this->assertSame('employee', $e->party->type);
-        $this->assertSame($this->acc('1154'), $e->party->account_id);
-        $this->assertSame('1154-0002', $this->service()->approveAccount($this->employee(['name_ar' => 'ثانٍ']), $this->accountant)->party->code);
+        $this->assertSame($this->acc('7001'), $e->party->account_id);
+        $root = \App\Models\Account::find($this->acc('7000'));
+        $this->assertSame(['employee_accounts', 'balance_sheet', 'asset', false], [$root->system_key, $root->statement, $root->class, $root->is_postable]);
+        $this->assertSame($root->id, $e->party->account->parent_id);
+        $this->assertSame($e->name_ar, $e->party->account->name_ar);
+        $this->assertSame('7002', $this->service()->approveAccount($this->employee(['name_ar' => 'ثانٍ']), $this->accountant)->party->code);
 
         $fine = $this->service()->pay($fine->fresh(), $this->pay(), $this->chief);
         $this->assertSame('posted', $fine->voucher->status, 'a user who may post vouchers posts at once');
@@ -156,7 +160,7 @@ class GovernmentRelationsTest extends AccountingTestCase
 
         $this->actingAs($this->pro);
         $this->get(EmployeeAdvanceResource::getUrl('view', ['record' => $adv, 'tenant' => $this->company]))->assertOk()->assertSee('1,000.00');
-        $this->get(EmployeeResource::getUrl('view', ['record' => $e, 'tenant' => $this->company]))->assertOk()->assertSee('1154-0001');
+        $this->get(EmployeeResource::getUrl('view', ['record' => $e, 'tenant' => $this->company]))->assertOk()->assertSee('7001');
         $r = $this->service()->receiveFromEmployee($e, $this->pay() + ['amount' => 1000, 'description' => 'قسط نوفمبر'], $this->chief);
         $this->assertSame('receipt', $r->type);
         $this->assertSame(200000, $e->fresh()->balanceCents());
@@ -178,5 +182,34 @@ class GovernmentRelationsTest extends AccountingTestCase
         $this->get(route('pro.file', ['type' => 'charge', 'id' => $fine->id, 'key' => 'receipt']))->assertOk();
         $this->actingAs($this->entry);
         $this->get(route('pro.file', ['type' => 'charge', 'id' => $fine->id, 'key' => 'receipt']))->assertForbidden();
+    }
+
+    public function test_duplicate_emirates_id_passport_or_plate_asks_before_saving(): void
+    {
+        $this->actingAs($this->pro);
+        $this->employee(['emirates_id_no' => '784-1990-1111111-1', 'passport_no' => 'P123']);
+        $page = \Livewire\Livewire::test(EmployeeResource\Pages\CreateEmployee::class)
+            ->fillForm(['name_ar' => 'موظف ثانٍ', 'emirates_id_no' => '784-1990-1111111-1', 'status' => 'active'])
+            ->call('create')
+            ->assertActionMounted('confirmDuplicate');
+        $this->assertSame(1, Employee::count(), 'nothing saved until confirmed');
+        $page->callMountedAction();
+        $this->assertSame(2, Employee::where('emirates_id_no', '784-1990-1111111-1')->count(), 'confirmed: saved');
+
+        \Livewire\Livewire::test(EmployeeResource\Pages\CreateEmployee::class)
+            ->fillForm(['name_ar' => 'موظف ثالث', 'passport_no' => 'P123', 'status' => 'active'])
+            ->call('create')->assertActionMounted('confirmDuplicate');
+        $this->assertSame(0, Employee::where('name_ar', 'موظف ثالث')->count(), 'cancelled: not saved');
+
+        \Livewire\Livewire::test(EmployeeResource\Pages\CreateEmployee::class)
+            ->fillForm(['name_ar' => 'موظف رابع', 'passport_no' => 'P999', 'status' => 'active'])
+            ->call('create')->assertHasNoFormErrors()->assertActionNotMounted('confirmDuplicate');
+        $this->assertSame(1, Employee::where('name_ar', 'موظف رابع')->count(), 'no duplicate: saved at once');
+
+        Vehicle::create(['company_id' => $this->company->id, 'plate_no' => '12345', 'plate_emirate' => 'AUH', 'plate_code' => '5']);
+        \Livewire\Livewire::test(VehicleResource\Pages\CreateVehicle::class)
+            ->fillForm(['plate_no' => '12345', 'plate_emirate' => 'DXB', 'plate_code' => 'A', 'status' => 'active'])
+            ->call('create')->assertActionMounted('confirmDuplicate');
+        $this->assertSame(1, Vehicle::where('plate_no', '12345')->count());
     }
 }
