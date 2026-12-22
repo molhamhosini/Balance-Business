@@ -222,4 +222,22 @@ class GovernmentRelationsTest extends AccountingTestCase
             $this->assertSame('posted', $voucher->status);
         }
     }
+
+    public function test_payment_voucher_shows_the_receipt_attached_to_the_transaction(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Storage::disk('local')->put('pro/y/receipt.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='));
+        $fee = ProCharge::create(['company_id' => $this->company->id, 'kind' => 'residency', 'date' => '2026-11-14', 'authority' => 'ICP', 'amount' => 750, 'files' => ['receipt' => 'pro/y/receipt.png']]);
+        $voucher = $this->service()->pay($fee, ['post' => false] + $this->pay(), $this->pro)->voucher;
+        $this->assertSame('pro/y/receipt.png', $voucher->attachedReceipt());
+
+        $this->actingAs($this->accountant); // an accountant without government relations access still sees it on the voucher
+        $this->get(VoucherResource::getUrl('view', ['record' => $voucher, 'tenant' => $this->company]))->assertOk()
+            ->assertSee('إيصال الدفع المرفق')->assertSee(route('voucher.receipt', $voucher), false);
+        $this->get(route('voucher.receipt', $voucher))->assertOk()->assertHeader('Content-Type', 'image/png');
+
+        $other = $this->voucher(['type' => 'payment', 'amount' => 10, 'cash_account_id' => $this->acc('1121'), 'counter_account_id' => $this->acc('6113')]);
+        $this->get(VoucherResource::getUrl('view', ['record' => $other, 'tenant' => $this->company]))->assertOk()->assertDontSee('إيصال الدفع المرفق');
+        $this->get(route('voucher.receipt', $other))->assertNotFound();
+    }
 }
