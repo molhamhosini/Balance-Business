@@ -215,7 +215,7 @@ class GovernmentRelationsTest extends AccountingTestCase
 
     public function test_marketing_and_apps_fees_go_to_their_expense_accounts(): void
     {
-        foreach (['marketing' => '6310', 'software' => '6240'] as $kind => $code) {
+        foreach (['marketing' => '6310', 'software' => '6240', 'phone_bills' => '6230'] as $kind => $code) {
             $fee = ProCharge::create(['company_id' => $this->company->id, 'kind' => $kind, 'date' => '2026-11-14', 'amount' => 300]);
             $voucher = $this->service()->pay($fee, $this->pay(), $this->chief)->voucher;
             $this->assertSame($this->acc($code), $voucher->counter_account_id, $kind);

@@ -25,6 +25,7 @@ class ProCharge extends Model
         'health_insurance' => ['Health insurance', '6114', false],
         'marketing' => ['Marketing fees', '6310', false],
         'software' => ['Apps and websites services', '6240', false],
+        'phone_bills' => ['Company phone bills', '6230', false],
         'other_fee' => ['Other government fee', '6420', false],
     ];
 
