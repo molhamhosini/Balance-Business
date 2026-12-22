@@ -1775,6 +1775,9 @@
     ":f :v is already used by :e.": ":f :v مستخدم في :e.",
     "Save it anyway?": "هل تريد الحفظ على أي حال؟",
     "Save anyway": "حفظ على أي حال",
+    "Marketing fees": "رسوم تسويق",
+    "Apps and websites services": "رسوم خدمات التطبيقات والمواقع",
+    "Company phone bills": "فواتير هواتف الشركة",
     "Attached payment receipt": "إيصال الدفع المرفق",
     "Open the receipt": "فتح الإيصال",
     "From the transaction": "من المعاملة"

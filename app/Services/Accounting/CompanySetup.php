@@ -85,7 +85,7 @@ class CompanySetup
     {
         $activity ??= $company->branches()->orderBy('id')->value('activity') ?? 'slaughterhouse';
         $existing = Account::where('company_id', $company->id)->pluck('code')->all();
-        $missing = array_values(array_filter(ActivityAccounts::rows($activity), fn ($r) => ! in_array($r['code'], $existing, true) && in_array($r['code'], ['1119', '2126', '1154', '6115', '6116'], true)
+        $missing = array_values(array_filter(ActivityAccounts::rows($activity), fn ($r) => ! in_array($r['code'], $existing, true) && in_array($r['code'], ['1119', '2126', '1154', '6115', '6116', '6240'], true)
             && in_array($r['parent'], $existing, true))); // a custom chart without the parent keeps its own accounts
         $missing = array_values(array_filter($missing, function ($r) use ($company) { // a parent that already has postings or is at the last level cannot take children
             $parent = Account::where('company_id', $company->id)->where('code', $r['parent'])->first();
