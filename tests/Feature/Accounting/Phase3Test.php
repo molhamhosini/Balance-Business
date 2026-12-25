@@ -758,4 +758,57 @@ class Phase3Test extends AccountingTestCase
         $this->assertNull($chat->notable($outsider, \App\Models\Invoice::class, $inv->id));
         $this->assertNull($chat->notable($this->chief, \App\Models\User::class, $this->chief->id), 'only documents');
     }
+
+    public function test_adding_a_fixed_asset_can_record_its_purchase_entry(): void
+    {
+        $cat = AssetCategory::where('company_id', $this->company->id)->where('asset_account_id', $this->acc('1215'))->firstOrFail();
+        $svc = app(AssetService::class);
+        $bal = fn (string $code) => (float) \App\Models\JournalLine::where('account_id', $this->acc($code))->whereHas('entry', fn ($q) => $q->where('status', 'posted'))->sum(\Illuminate\Support\Facades\DB::raw('debit - credit'));
+
+        // bought for cash: Dr vehicles 1215, Cr bank
+        $a = $svc->create($this->company, ['branch_id' => $this->branchId(), 'asset_category_id' => $cat->id, 'name_ar' => 'سيارة توصيل', 'purchase_date' => '2026-11-05', 'cost' => '80000', 'salvage_value' => '0', 'useful_life_months' => 60, 'purchase_account_id' => $this->acc('1121')], $this->chief);
+        $this->assertNotNull($a->acquisition_entry_id);
+        $this->assertSame('FAA-2026-00001', $a->acquisitionEntry->number);
+        $this->assertSame(80000.0, $bal('1215'));
+
+        // on credit from a supplier: the supplier is required
+        $supplier = $this->party('supplier');
+        try {
+            $svc->create($this->company, ['branch_id' => $this->branchId(), 'asset_category_id' => $cat->id, 'name_ar' => 'شاحنة', 'purchase_date' => '2026-11-06', 'cost' => '50000', 'useful_life_months' => 60, 'purchase_account_id' => $this->acc('2111')], $this->chief);
+            $this->fail('supplier required');
+        } catch (\App\Exceptions\AccountingException) {
+        }
+        $b = $svc->create($this->company, ['branch_id' => $this->branchId(), 'asset_category_id' => $cat->id, 'name_ar' => 'شاحنة', 'purchase_date' => '2026-11-06', 'cost' => '50000', 'useful_life_months' => 60, 'purchase_account_id' => $this->acc('2111'), 'purchase_party_id' => $supplier->id], $this->chief);
+        $this->assertSame($supplier->id, $b->acquisitionEntry->lines()->where('account_id', $this->acc('2111'))->value('party_id'));
+        $this->assertSame(130000.0, $bal('1215'));
+
+        // added earlier without an entry (owned before go-live): recorded later, with its accumulated depreciation
+        $c = $svc->create($this->company, ['branch_id' => $this->branchId(), 'asset_category_id' => $cat->id, 'name_ar' => 'سيارة قديمة', 'purchase_date' => '2024-01-10', 'cost' => '60000', 'useful_life_months' => 60, 'opening_accumulated' => '20000'], $this->chief);
+        $this->assertNull($c->acquisition_entry_id);
+        $c = $svc->recordPurchase($c, $this->acc('3131'), null, '2026-11-01', $this->chief);
+        $this->assertSame(190000.0, $bal('1215'));
+        $this->assertSame([0.0, 20000.0], [(float) $c->acquisitionEntry->lines()->where('account_id', $cat->accumulated_account_id)->value('debit'), (float) $c->acquisitionEntry->lines()->where('account_id', $cat->accumulated_account_id)->value('credit')]);
+        $this->expectException(\App\Exceptions\AccountingException::class);
+        $svc->recordPurchase($c, $this->acc('3131'), null, '2026-11-01', $this->chief);
+    }
+
+    public function test_asset_form_records_the_purchase_entry_and_page_offers_it_later(): void
+    {
+        $this->actingAs($this->chief);
+        \Filament\Facades\Filament::setTenant($this->company);
+        $cat = AssetCategory::where('company_id', $this->company->id)->where('asset_account_id', $this->acc('1215'))->firstOrFail();
+        $form = ['asset_category_id' => $cat->id, 'name_ar' => 'سيارة', 'branch_id' => $this->branchId(), 'purchase_date' => '2026-11-05', 'cost' => 40000, 'salvage_value' => 0, 'useful_life_months' => 48];
+        \Livewire\Livewire::test(\App\Filament\Admin\Resources\AssetResource\Pages\CreateAsset::class)
+            ->fillForm($form + ['record_purchase' => true, 'purchase_account_id' => $this->acc('1121')])->call('create')->assertHasNoFormErrors();
+        $this->assertNotNull(\App\Models\Asset::where('name_ar', 'سيارة')->value('acquisition_entry_id'));
+
+        \Livewire\Livewire::test(\App\Filament\Admin\Resources\AssetResource\Pages\CreateAsset::class)
+            ->fillForm(['name_ar' => 'سيارة ثانية', 'record_purchase' => false] + $form)->call('create')->assertHasNoFormErrors();
+        $later = \App\Models\Asset::where('name_ar', 'سيارة ثانية')->firstOrFail();
+        $this->assertNull($later->acquisition_entry_id);
+        \Livewire\Livewire::test(\App\Filament\Admin\Resources\AssetResource\Pages\ViewAsset::class, ['record' => $later->id])
+            ->assertActionVisible('recordPurchase')
+            ->callAction('recordPurchase', ['date' => '2026-11-05', 'purchase_account_id' => $this->acc('1121')])->assertHasNoActionErrors();
+        $this->assertNotNull($later->fresh()->acquisition_entry_id);
+    }
 }

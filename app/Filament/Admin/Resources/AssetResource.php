@@ -43,7 +43,7 @@ class AssetResource extends Resource
 
     public static function form(Form $form): Form
     {
-        $locked = fn (?Asset $record) => $record && ($record->depreciations()->exists() || $record->status === 'disposed');
+        $locked = fn (?Asset $record) => $record && ($record->depreciations()->exists() || $record->status === 'disposed' || $record->acquisition_entry_id);
 
         return $form->schema([
             Forms\Components\Section::make()->columns(4)->schema([
@@ -68,6 +68,8 @@ class AssetResource extends Resource
                     ->helperText(__('Default: first day of the purchase month.')),
                 Forms\Components\TextInput::make('opening_accumulated')->label(__('Accumulated depreciation before go-live'))->numeric()->minValue(0)->default(0)->disabled($locked)->dehydrated(),
             ]),
+            Forms\Components\Section::make(__('Purchase entry'))->columns(3)->visibleOn('create')
+                ->description(__('Puts the asset on its account in the chart of accounts: debit the asset account, credit where it was paid from.'))->schema(static::purchaseFields()),
             Forms\Components\Section::make(__('Details'))->columns(2)->collapsible()->schema([
                 Forms\Components\TextInput::make('location')->label(__('Location')),
                 Forms\Components\TextInput::make('serial')->label(__('Serial / plate number')),
@@ -82,6 +84,7 @@ class AssetResource extends Resource
                 Infolists\Components\ViewEntry::make('smart')->hiddenLabel()->view('filament.components.smart-buttons')->state(fn (Asset $record) => array_values(array_filter([
                     ['icon' => 'heroicon-o-banknotes', 'label' => __('Net book value'), 'value' => Money::format($record->bookValueCents()), 'url' => \App\Filament\Admin\Pages\AssetRegister::getUrl()],
                     ['icon' => 'heroicon-o-arrow-trending-down', 'label' => __('Accumulated depreciation'), 'value' => Money::format($record->accumulatedCents()), 'url' => \App\Filament\Admin\Pages\Ledger::getUrl(['account' => $record->category->accumulated_account_id])],
+                    $record->acquisitionEntry ? ['icon' => 'heroicon-o-book-open', 'label' => __('Purchase entry'), 'value' => $record->acquisitionEntry->number, 'url' => JournalEntryResource::getUrl('view', ['record' => $record->acquisitionEntry])] : null,
                     $record->disposalEntry ? ['icon' => 'heroicon-o-book-open', 'label' => __('Disposal entry'), 'value' => $record->disposalEntry->number, 'url' => JournalEntryResource::getUrl('view', ['record' => $record->disposalEntry])] : null,
                 ]))),
                 Infolists\Components\ViewEntry::make('statusbar')->hiddenLabel()->view('filament.components.statusbar')
@@ -152,6 +155,36 @@ class AssetResource extends Resource
                         ->actions([\Filament\Notifications\Actions\Action::make('open')->label(__('Open entry'))->url(JournalEntryResource::getUrl('view', ['record' => $run->journalEntry]))])->send();
                 });
             });
+    }
+
+    /** Where the asset was paid from (cash, bank, supplier, opening balance …), and the supplier when it is owed. */
+    public static function purchaseFields(bool $toggle = true): array
+    {
+        $isParty = fn (Get $get) => in_array(\App\Models\Account::find($get('purchase_account_id'))?->system_key, ['suppliers', 'customers'], true);
+        $on = fn (Get $get) => ! $toggle || $get('record_purchase');
+
+        return array_values(array_filter([
+            $toggle ? Forms\Components\Toggle::make('record_purchase')->label(__('Record the purchase entry now'))->default(true)->live()->columnSpanFull() : null,
+            Forms\Components\Select::make('purchase_account_id')->label(__('Paid from / owed to'))->searchable()->live()
+                ->options(fn () => Options::postableAccounts(fn ($q) => $q->whereNotIn('class', ['revenue', 'cogs', 'expense'])))
+                ->helperText(__('Cash or bank if paid, the suppliers account if bought on credit, or an equity account for assets owned before go-live.'))
+                ->visible($on)->required($on)->columnSpan(2),
+            Forms\Components\Select::make('purchase_party_id')->label(__('Supplier'))->searchable()
+                ->options(fn () => \App\Models\Party::where('company_id', Options::companyId())->where('type', 'supplier')->orderBy('code')->get()->mapWithKeys(fn ($p) => [$p->id => $p->code.' — '.$p->name_ar]))
+                ->visible(fn (Get $get) => $on($get) && $isParty($get))->required(fn (Get $get) => $on($get) && $isParty($get)),
+        ]));
+    }
+
+    public static function purchaseAction(): Action
+    {
+        return Action::make('recordPurchase')->label(__('Record purchase entry'))->icon('heroicon-o-book-open')->color('primary')
+            ->visible(fn (Asset $record) => ! $record->acquisition_entry_id && $record->status !== 'disposed' && auth()->user()->can(Perm::ASSETS_MANAGE))
+            ->modalDescription(__('Puts the asset on its account in the chart of accounts: debit the asset account, credit where it was paid from.'))
+            ->form(fn (Asset $record) => [
+                Forms\Components\DatePicker::make('date')->label(__('Date'))->default($record->purchase_date)->required()->native(false)->displayFormat('Y-m-d'),
+                ...static::purchaseFields(false),
+            ])
+            ->action(fn (Asset $record, array $data, $livewire) => static::attempt(fn () => app(AssetService::class)->recordPurchase($record, (int) $data['purchase_account_id'], ($data['purchase_party_id'] ?? null) ? (int) $data['purchase_party_id'] : null, $data['date'], auth()->user()), __('Saved')) && $livewire->refreshRecord());
     }
 
     public static function disposeAction(): Action
