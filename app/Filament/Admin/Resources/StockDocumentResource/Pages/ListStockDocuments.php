@@ -9,6 +9,8 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListStockDocuments extends ListRecords
 {
+    use \App\Filament\Admin\Support\RemembersListOrder;
+
     protected static string $resource = StockDocumentResource::class;
 
     protected function getHeaderActions(): array

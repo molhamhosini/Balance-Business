@@ -9,6 +9,8 @@ use Filament\Resources\Pages\ViewRecord;
 
 class ViewStockDocument extends ViewRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = StockDocumentResource::class;
 
     public function getTitle(): string { return __(StockDocument::TYPES[$this->record->type]).' '.$this->record->display_number; }

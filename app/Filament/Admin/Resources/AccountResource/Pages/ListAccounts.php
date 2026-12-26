@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Storage;
 
 class ListAccounts extends ListRecords
 {
+    use \App\Filament\Admin\Support\RemembersListOrder;
+
     protected static string $resource = AccountResource::class;
 
     protected function getHeaderActions(): array

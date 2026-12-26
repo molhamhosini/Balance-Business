@@ -8,6 +8,8 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditItem extends EditRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = ItemResource::class;
 
     /** Factors of the purchase and sale units, shown next to them. */

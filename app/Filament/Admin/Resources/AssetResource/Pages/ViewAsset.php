@@ -8,6 +8,8 @@ use Filament\Resources\Pages\ViewRecord;
 
 class ViewAsset extends ViewRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = AssetResource::class;
 
     public function getTitle(): string { return $this->record->label; }

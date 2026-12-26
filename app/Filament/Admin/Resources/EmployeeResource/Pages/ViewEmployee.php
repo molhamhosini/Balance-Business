@@ -9,6 +9,8 @@ use Filament\Resources\Pages\ViewRecord;
 
 class ViewEmployee extends ViewRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = EmployeeResource::class;
 
     public function getTitle(): string { return $this->record->name; }

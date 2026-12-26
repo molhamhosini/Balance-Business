@@ -8,6 +8,8 @@ use Filament\Resources\Pages\ViewRecord;
 
 abstract class ViewParty extends ViewRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected function getHeaderActions(): array
     {
         $inv = static::getResource()::invoiceResource();

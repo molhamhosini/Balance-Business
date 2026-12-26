@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class EditFiscalYear extends EditRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = FiscalYearResource::class;
 
     protected function handleRecordUpdate(Model $record, array $data): Model

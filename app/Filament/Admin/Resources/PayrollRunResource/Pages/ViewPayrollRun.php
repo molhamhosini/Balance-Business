@@ -16,6 +16,8 @@ use Filament\Resources\Pages\ViewRecord;
 
 class ViewPayrollRun extends ViewRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = PayrollRunResource::class;
 
     public function getTitle(): string { return $this->record->title; }

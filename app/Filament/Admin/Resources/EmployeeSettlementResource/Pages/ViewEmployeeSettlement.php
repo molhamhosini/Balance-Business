@@ -13,6 +13,8 @@ use Filament\Resources\Pages\ViewRecord;
 
 class ViewEmployeeSettlement extends ViewRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = EmployeeSettlementResource::class;
 
     protected function getHeaderActions(): array

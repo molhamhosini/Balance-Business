@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 abstract class ListInvoices extends ListRecords
 {
+    use \App\Filament\Admin\Support\RemembersListOrder;
+
     protected function getHeaderActions(): array
     {
         $r = static::getResource();

@@ -8,6 +8,8 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditVehicle extends EditRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = VehicleResource::class;
 
     use \App\Filament\Admin\Support\WarnsAboutDuplicates;

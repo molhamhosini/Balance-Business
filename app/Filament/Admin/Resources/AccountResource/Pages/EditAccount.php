@@ -7,6 +7,8 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditAccount extends EditRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = AccountResource::class;
 
     protected function getRedirectUrl(): string

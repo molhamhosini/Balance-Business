@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ListJournalEntries extends ListRecords
 {
+    use \App\Filament\Admin\Support\RemembersListOrder;
+
     protected static string $resource = JournalEntryResource::class;
 
     protected function getHeaderActions(): array

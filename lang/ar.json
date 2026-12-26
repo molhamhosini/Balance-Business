@@ -1780,5 +1780,8 @@
     "Company phone bills": "فواتير هواتف الشركة",
     "Attached payment receipt": "إيصال الدفع المرفق",
     "Open the receipt": "فتح الإيصال",
-    "From the transaction": "من المعاملة"
+    "From the transaction": "من المعاملة",
+    "Previous": "السابق",
+    "Next": "التالي",
+    ":index of :total": ":index من :total"
 }

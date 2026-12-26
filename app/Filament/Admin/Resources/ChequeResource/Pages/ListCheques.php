@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ListCheques extends ListRecords
 {
+    use \App\Filament\Admin\Support\RemembersListOrder;
+
     protected static string $resource = ChequeResource::class;
 
     protected function getHeaderActions(): array

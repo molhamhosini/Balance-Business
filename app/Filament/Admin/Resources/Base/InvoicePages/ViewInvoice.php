@@ -7,6 +7,8 @@ use Filament\Resources\Pages\ViewRecord;
 
 abstract class ViewInvoice extends ViewRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     public function getTitle(): string
     {
         return static::getResource()::kindLabel($this->record->kind).' '.$this->record->display_number;
