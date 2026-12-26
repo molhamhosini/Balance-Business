@@ -25,12 +25,60 @@ class AssetService
         if (Money::toCents($data['salvage_value'] ?? 0) >= Money::toCents($data['cost'] ?? 0)) {
             throw new AccountingException(__('The salvage value must be less than the cost.'));
         }
+        $purchase = array_intersect_key($data, array_flip(['purchase_account_id', 'purchase_party_id']));
+        unset($data['purchase_account_id'], $data['purchase_party_id'], $data['record_purchase']);
         $data['code'] = ($data['code'] ?? null) ?: $this->nextCode($company->id);
         $data['depreciation_start'] = ($data['depreciation_start'] ?? null) ?: Carbon::parse($data['purchase_date'])->startOfMonth()->toDateString();
-        $asset = Asset::create($data + ['company_id' => $company->id, 'status' => 'running']);
-        AuditLog::record('created', $asset, null, $asset->only(['code', 'cost', 'useful_life_months']));
 
-        return $asset;
+        return DB::transaction(function () use ($company, $data, $purchase, $user) {
+            $asset = Asset::create($data + ['company_id' => $company->id, 'status' => 'running']);
+            AuditLog::record('created', $asset, null, $asset->only(['code', 'cost', 'useful_life_months']));
+            if (! empty($purchase['purchase_account_id'])) {
+                $asset = $this->recordPurchase($asset, (int) $purchase['purchase_account_id'], ($purchase['purchase_party_id'] ?? null) ? (int) $purchase['purchase_party_id'] : null, $asset->purchase_date->toDateString(), $user);
+            }
+
+            return $asset;
+        });
+    }
+
+    /**
+     * Puts the asset on its account: Dr asset account (cost); Cr accumulated depreciation (any depreciation
+     * before go-live); Cr the account it was paid from or is owed to (cash, bank, supplier, opening balance …).
+     */
+    public function recordPurchase(Asset $asset, int $counterAccountId, ?int $partyId, string $date, User $user): Asset
+    {
+        $this->posting->authorize($user, Perm::ASSETS_MANAGE);
+
+        return DB::transaction(function () use ($asset, $counterAccountId, $partyId, $date, $user) {
+            $asset = Asset::whereKey($asset->id)->lockForUpdate()->firstOrFail();
+            if ($asset->acquisition_entry_id) {
+                throw new AccountingException(__('The purchase entry of this asset is already recorded.'));
+            }
+            $counter = \App\Models\Account::where('company_id', $asset->company_id)->whereKey($counterAccountId)->postable()->first()
+                ?? throw new AccountingException(__('Choose the account it was paid from.'));
+            $cat = $asset->category;
+            if ($counter->id === $cat->asset_account_id) {
+                throw new AccountingException(__('The account it was paid from must differ from the asset account.'));
+            }
+            if (in_array($counter->system_key, ['suppliers', 'customers'], true) && ! $partyId) {
+                throw new AccountingException(__('Choose the supplier.'));
+            }
+            $cost = Money::toCents($asset->cost);
+            $opening = min($cost, Money::toCents($asset->opening_accumulated ?? 0));
+            $desc = __('Purchase of fixed asset').' '.$asset->code.' — '.$asset->name;
+            $lines = [['account_id' => $cat->asset_account_id, 'debit' => Money::fromCents($cost), 'credit' => 0, 'cost_center_id' => $asset->cost_center_id, 'description' => $desc]];
+            if ($opening > 0) {
+                $lines[] = ['account_id' => $cat->accumulated_account_id, 'debit' => 0, 'credit' => Money::fromCents($opening), 'description' => $desc.' — '.__('Accumulated depreciation before go-live')];
+            }
+            if ($cost - $opening > 0) {
+                $lines[] = ['account_id' => $counter->id, 'party_id' => $partyId, 'debit' => 0, 'credit' => Money::fromCents($cost - $opening), 'description' => $desc];
+            }
+            $entry = $this->posting->postGenerated($asset, 'asset', 'FAA', ['company_id' => $asset->company_id, 'branch_id' => $asset->branch_id, 'date' => $date, 'description' => $desc], $lines, $user);
+            $asset->forceFill(['acquisition_entry_id' => $entry->id])->save();
+            AuditLog::record('purchase_recorded', $asset, null, ['entry' => $entry->number]);
+
+            return $asset->fresh();
+        });
     }
 
     public function nextCode(int $companyId): string

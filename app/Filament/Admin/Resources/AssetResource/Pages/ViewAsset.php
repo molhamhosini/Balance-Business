@@ -14,7 +14,7 @@ class ViewAsset extends ViewRecord
 
     protected function getHeaderActions(): array
     {
-        return [AssetResource::disposeAction(), Actions\EditAction::make()->visible(fn () => $this->record->status !== 'disposed')];
+        return [AssetResource::purchaseAction(), AssetResource::disposeAction(), Actions\EditAction::make()->visible(fn () => $this->record->status !== 'disposed')];
     }
 
     public function refreshRecord(): void { $this->record = $this->record->fresh(); }

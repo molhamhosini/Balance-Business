@@ -25,6 +25,7 @@ class Asset extends Model
     public function costCenter(): BelongsTo { return $this->belongsTo(CostCenter::class); }
     public function depreciations(): HasMany { return $this->hasMany(AssetDepreciation::class)->orderBy('period_end'); }
     public function disposalEntry(): BelongsTo { return $this->belongsTo(JournalEntry::class, 'disposal_entry_id'); }
+    public function acquisitionEntry(): BelongsTo { return $this->belongsTo(JournalEntry::class, 'acquisition_entry_id'); }
 
     public function getNameAttribute(): string { return app()->getLocale() === 'en' && $this->name_en ? $this->name_en : $this->name_ar; }
     public function getLabelAttribute(): string { return $this->code.' — '.$this->name; }

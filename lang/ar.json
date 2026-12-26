@@ -1780,5 +1780,16 @@
     "Company phone bills": "فواتير هواتف الشركة",
     "Attached payment receipt": "إيصال الدفع المرفق",
     "Open the receipt": "فتح الإيصال",
-    "From the transaction": "من المعاملة"
+    "From the transaction": "من المعاملة",
+    "Purchase entry": "قيد الشراء",
+    "Puts the asset on its account in the chart of accounts: debit the asset account, credit where it was paid from.": "يُظهر الأصل في حسابه في دليل الحسابات: من حساب الأصل، إلى الحساب الذي دُفع منه.",
+    "Record the purchase entry now": "تسجيل قيد الشراء الآن",
+    "Paid from / owed to": "دُفع من / مستحق إلى",
+    "Cash or bank if paid, the suppliers account if bought on credit, or an equity account for assets owned before go-live.": "الصندوق أو البنك إذا دُفع ثمنه، أو حساب الموردين إذا اشتُري بالآجل، أو حساب من حقوق الملكية للأصول المملوكة قبل بدء العمل على النظام.",
+    "Record purchase entry": "تسجيل قيد الشراء",
+    "The purchase entry of this asset is already recorded.": "قيد شراء هذا الأصل مسجّل مسبقًا.",
+    "Choose the account it was paid from.": "اختر الحساب الذي دُفع منه.",
+    "The account it was paid from must differ from the asset account.": "يجب أن يختلف الحساب الذي دُفع منه عن حساب الأصل.",
+    "Choose the supplier.": "اختر المورد.",
+    "Purchase of fixed asset": "شراء أصل ثابت"
 }

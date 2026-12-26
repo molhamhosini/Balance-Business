@@ -18,6 +18,10 @@ class CreateAsset extends CreateRecord
     protected function handleRecordCreation(array $data): Model
     {
         try {
+            if (empty($data['record_purchase'])) {
+                unset($data['purchase_account_id'], $data['purchase_party_id']);
+            }
+
             return app(AssetService::class)->create(Filament::getTenant(), $data, auth()->user());
         } catch (AccountingException $e) {
             Notification::make()->danger()->title(__('Rejected'))->body($e->getMessage())->send();
