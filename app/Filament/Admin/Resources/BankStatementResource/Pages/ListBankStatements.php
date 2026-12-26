@@ -8,6 +8,8 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListBankStatements extends ListRecords
 {
+    use \App\Filament\Admin\Support\RemembersListOrder;
+
     protected static string $resource = BankStatementResource::class;
 
     protected function getHeaderActions(): array

@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Model;
 
 abstract class EditParty extends EditRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         if ($record->has_branches && empty($data['has_branches']) && $record->branches()->exists()) {

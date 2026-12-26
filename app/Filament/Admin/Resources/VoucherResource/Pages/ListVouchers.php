@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ListVouchers extends ListRecords
 {
+    use \App\Filament\Admin\Support\RemembersListOrder;
+
     protected static string $resource = VoucherResource::class;
 
     protected function getHeaderActions(): array

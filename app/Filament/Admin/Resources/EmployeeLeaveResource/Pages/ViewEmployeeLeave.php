@@ -8,6 +8,8 @@ use Filament\Resources\Pages\ViewRecord;
 
 class ViewEmployeeLeave extends ViewRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = EmployeeLeaveResource::class;
 
     protected function getHeaderActions(): array

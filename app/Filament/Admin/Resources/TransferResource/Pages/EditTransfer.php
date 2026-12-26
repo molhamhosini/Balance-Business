@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class EditTransfer extends EditRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = TransferResource::class;
 
     protected function handleRecordUpdate(Model $record, array $data): Model

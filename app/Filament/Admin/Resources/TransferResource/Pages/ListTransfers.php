@@ -8,6 +8,8 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListTransfers extends ListRecords
 {
+    use \App\Filament\Admin\Support\RemembersListOrder;
+
     protected static string $resource = TransferResource::class;
 
     protected function getHeaderActions(): array { return [Actions\CreateAction::make()]; }

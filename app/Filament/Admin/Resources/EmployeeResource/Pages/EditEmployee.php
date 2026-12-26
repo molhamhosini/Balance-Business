@@ -8,6 +8,8 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditEmployee extends EditRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = EmployeeResource::class;
 
     use \App\Filament\Admin\Support\WarnsAboutDuplicates;

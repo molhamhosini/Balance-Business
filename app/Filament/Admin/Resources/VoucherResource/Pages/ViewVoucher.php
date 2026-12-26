@@ -9,6 +9,8 @@ use Filament\Resources\Pages\ViewRecord;
 
 class ViewVoucher extends ViewRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = VoucherResource::class;
 
     public function getTitle(): string

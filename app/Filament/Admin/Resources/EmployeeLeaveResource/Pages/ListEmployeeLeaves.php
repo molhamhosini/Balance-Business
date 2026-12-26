@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ListEmployeeLeaves extends ListRecords
 {
+    use \App\Filament\Admin\Support\RemembersListOrder;
+
     protected static string $resource = EmployeeLeaveResource::class;
 
     protected function getHeaderActions(): array { return [Actions\CreateAction::make()]; }

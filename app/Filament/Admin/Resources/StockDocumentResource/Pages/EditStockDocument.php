@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class EditStockDocument extends EditRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = StockDocumentResource::class;
 
     protected function mutateFormDataBeforeFill(array $data): array

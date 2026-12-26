@@ -8,6 +8,8 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditCompanyDocument extends EditRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = CompanyDocumentResource::class;
 
     protected function getHeaderActions(): array { return [Actions\DeleteAction::make()]; }

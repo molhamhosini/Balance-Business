@@ -8,6 +8,8 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditAsset extends EditRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = AssetResource::class;
 
     protected function getHeaderActions(): array { return [Actions\ViewAction::make()]; }

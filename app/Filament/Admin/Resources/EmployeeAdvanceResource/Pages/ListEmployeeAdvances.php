@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ListEmployeeAdvances extends ListRecords
 {
+    use \App\Filament\Admin\Support\RemembersListOrder;
+
     protected static string $resource = EmployeeAdvanceResource::class;
 
     protected function getHeaderActions(): array { return [Actions\CreateAction::make()]; }

@@ -8,6 +8,8 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditEmployeeAdvance extends EditRecord
 {
+    use \App\Filament\Admin\Support\HasRecordPager;
+
     protected static string $resource = EmployeeAdvanceResource::class;
 
     protected function getHeaderActions(): array { return [Actions\ViewAction::make(), Actions\DeleteAction::make()]; }

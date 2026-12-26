@@ -8,6 +8,8 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListItems extends ListRecords
 {
+    use \App\Filament\Admin\Support\RemembersListOrder;
+
     protected static string $resource = ItemResource::class;
 
     protected function getHeaderActions(): array { return [Actions\CreateAction::make()]; }
