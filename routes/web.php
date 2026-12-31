@@ -61,6 +61,9 @@ Route::get('/rp/{file}', function (string $file) {
     ]);
 })->middleware(['web', 'signed'])->name('report.print');
 
+// Asked by an open page after a long absence: is its session still signed in?
+Route::get('/session/alive', fn () => response()->noContent(auth()->check() ? 204 : 401))->middleware('web')->name('session.alive');
+
 Route::middleware(['web', 'auth', '2fa'])->group(function () {
     Route::get('/chat/file/{message}', function (\App\Models\ChatMessage $message) {
         abort_unless($message->file_path && app(\App\Services\Chat\ChatService::class)->canAccess(auth()->user(), $message->conversation), 403);

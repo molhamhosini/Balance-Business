@@ -63,12 +63,13 @@ class SecurityTest extends AccountingTestCase
         $this->post(route('two-factor.verify'), ['code' => '000000'])->assertSessionHasErrors('code');
         $this->assertDatabaseHas('login_logs', ['user_id' => $u->id, 'event' => '2fa_failed']);
 
-        $this->post(route('two-factor.verify'), ['code' => Totp::code($secret, intdiv(time(), 30))])->assertRedirect();
+        $code = Totp::code($secret, intdiv(time(), 30));
+        $this->post(route('two-factor.verify'), ['code' => $code])->assertRedirect();
         $this->assertSame($u->id, session(EnsureTwoFactorPassed::SESSION_KEY));
         $this->get($url)->assertOk();
 
         // The same code cannot be used twice.
-        $this->assertFalse($u->fresh()->verifyTwoFactor(Totp::code($secret, intdiv(time(), 30))));
+        $this->assertFalse($u->fresh()->verifyTwoFactor($code));
     }
 
     public function test_recovery_codes_work_once(): void
@@ -170,6 +171,20 @@ class SecurityTest extends AccountingTestCase
         $this->assertStringNotContainsString('attachment', (string) $r->headers->get('Content-Disposition'));
 
         $this->assertSame('a b.pdf', SafeFile::name("a\r\n/ b.pdf"));
+    }
+
+    public function test_expired_session_leads_to_the_sign_in_page(): void
+    {
+        $this->get('/session/alive')->assertNoContent();
+        auth()->logout();
+        $this->get('/session/alive')->assertUnauthorized();
+        $this->get('/admin/login')->assertOk()->assertSee('bbSessionExpiry', false);
+
+        \Illuminate\Support\Facades\Route::post('/admin/expired-form', fn () => throw new \Illuminate\Session\TokenMismatchException);
+        \Illuminate\Support\Facades\Route::post('/i/expired-form', fn () => throw new \Illuminate\Session\TokenMismatchException);
+        $this->post('/admin/expired-form')->assertRedirect(route('filament.admin.auth.login'));
+        $this->post('/admin/expired-form', [], ['X-Livewire' => '1'])->assertStatus(419);
+        $this->post('/i/expired-form')->assertStatus(419);
     }
 
     public function test_an_account_open_on_another_device_cannot_sign_in_again(): void
