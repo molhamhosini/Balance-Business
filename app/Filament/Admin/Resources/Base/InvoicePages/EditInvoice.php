@@ -66,7 +66,7 @@ abstract class EditInvoice extends EditRecord
     {
         return [
             Actions\ViewAction::make(),
-            Actions\DeleteAction::make()->label(__('Delete draft'))->visible(fn () => $this->record->status === 'draft'),
+            Actions\DeleteAction::make()->label(__('Delete draft'))->visible(fn () => $this->record->status === 'draft' && ! $this->record->isQuotation()),
         ];
     }
 

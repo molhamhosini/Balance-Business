@@ -105,6 +105,25 @@ class InvoicingTest extends AccountingTestCase
         $this->invoices()->convertQuotation($q->fresh(), $this->entry);
     }
 
+    public function test_quotation_can_be_deleted_even_when_sent_unless_invoiced(): void
+    {
+        $c = $this->party('customer');
+        $first = $this->invoice('quotation', $c, [$this->line('4111', '1', '100')]);
+        $second = $this->invoices()->markQuotationSent($this->invoice('quotation', $c, [$this->line('4111', '1', '100')]), $this->entry);
+        $this->actingAs($this->entry);
+        \Filament\Facades\Filament::setTenant($this->company);
+        $view = \App\Filament\Admin\Resources\SalesInvoiceResource\Pages\ViewInvoice::class;
+        \Livewire\Livewire::test($view, ['record' => $second->id])->callAction('deleteQuotation')->assertRedirect();
+        $this->assertNull(Invoice::find($second->id));
+        $this->assertSame('QT-2026-00002', $this->invoice('quotation', $c, [$this->line('4111', '1', '100')])->number); // the number is used again
+
+        $inv = $this->invoices()->convertQuotation($first, $this->entry);
+        \Livewire\Livewire::test($view, ['record' => $first->id])->assertActionHidden('deleteQuotation');
+        \Livewire\Livewire::test($view, ['record' => $inv->id])->assertActionHidden('deleteQuotation');
+        $this->expectException(\App\Exceptions\AccountingException::class);
+        $this->invoices()->deleteQuotation($first->fresh(), $this->entry);
+    }
+
     public function test_purchase_order_never_posts_and_converts_to_a_draft_bill(): void
     {
         $s = $this->party('supplier');

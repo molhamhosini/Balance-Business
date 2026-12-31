@@ -441,6 +441,10 @@ abstract class InvoiceResource extends Resource
             Action::make('cancelQuotation')->label(fn (Invoice $record) => $record->isPurchaseOrder() ? __('Cancel purchase order') : __('Cancel quotation'))->icon('heroicon-o-x-circle')->color('danger')->visible($open)
                 ->form([Forms\Components\TextInput::make('reason')->label(__('Reason'))])
                 ->action(fn (Invoice $record, array $data, $livewire) => static::attempt(fn () => app(InvoiceService::class)->cancelQuotation($record, auth()->user(), $data['reason'] ?? null), $record->isPurchaseOrder() ? __('Purchase order cancelled') : __('Quotation cancelled')) && $livewire->refreshRecord()),
+            Action::make('deleteQuotation')->label(__('Delete'))->icon('heroicon-o-trash')->color('danger')->outlined()
+                ->visible(fn (?Model $record) => $record instanceof Invoice && $record->isQuotation() && ! $record->convertedInvoices()->exists() && auth()->user()->can(Perm::INVOICES_DRAFT))
+                ->requiresConfirmation()->modalDescription(fn (Invoice $record) => __(':n will be deleted for good.', ['n' => $record->display_number]))
+                ->action(fn (Invoice $record, $livewire) => static::attempt(fn () => app(InvoiceService::class)->deleteQuotation($record, auth()->user()), __('Deleted')) && $livewire->redirect(static::getUrl('index'), navigate: true)),
         ];
     }
 

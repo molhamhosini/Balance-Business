@@ -533,6 +533,26 @@ class InvoiceService
         });
     }
 
+    /** Quotations and purchase orders touch no account, so they may be deleted unless an invoice was made from them. The last number is used again. */
+    public function deleteQuotation(Invoice $q, User $user): void
+    {
+        $this->posting->authorize($user, Perm::INVOICES_DRAFT);
+        if (! $q->isQuotation()) {
+            throw new AccountingException(__('A posted invoice cannot be deleted.'));
+        }
+        if ($q->convertedInvoices()->exists()) {
+            throw new AccountingException(__('An invoice was made from this document. Delete or cancel the invoice first.'));
+        }
+        DB::transaction(function () use ($q) {
+            AuditLog::record('deleted', $q, $q->only(['number', 'date', 'party_id', 'total', 'status']));
+            $q->delete();
+            $year = (int) $q->date->format('Y');
+            $prefix = SequenceService::PREFIX[Invoice::PREFIX[$q->kind]].'-'.$year.'-';
+            $last = (int) Invoice::where('company_id', $q->company_id)->where('kind', $q->kind)->where('number', 'like', $prefix.'%')->pluck('number')->map(fn ($n) => (int) substr($n, strlen($prefix)))->max();
+            \App\Models\DocumentSequence::where(['company_id' => $q->company_id, 'doc_type' => Invoice::PREFIX[$q->kind], 'year' => $year])->update(['last_number' => $last]);
+        });
+    }
+
     public function cancelQuotation(Invoice $q, User $user, ?string $reason = null): Invoice
     {
         $this->posting->authorize($user, Perm::INVOICES_DRAFT);
