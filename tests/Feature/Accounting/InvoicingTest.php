@@ -241,6 +241,46 @@ class InvoicingTest extends AccountingTestCase
         $page->fillForm(['kind' => 'sale', 'due_date' => '2026-12-01'])->assertFormSet(['due_date' => '2026-12-01']); // edited by hand
     }
 
+    public function test_saving_an_invoice_posts_it_at_once_for_the_data_entry_user(): void
+    {
+        $c = $this->party('customer', ['credit_limit' => 1000, 'credit_limit_action' => 'block']);
+        $this->assertFalse($this->entry->can(\App\Support\Perm::INVOICES_POST));
+        $this->actingAs($this->entry);
+        \Filament\Facades\Filament::setTenant($this->company);
+        $create = \App\Filament\Admin\Resources\SalesInvoiceResource\Pages\CreateInvoice::class;
+        $edit = \App\Filament\Admin\Resources\SalesInvoiceResource\Pages\EditInvoice::class;
+        $line = fn ($price) => [['account_id' => $this->acc('4111'), 'description' => 'x', 'quantity' => 1, 'unit_price' => $price, 'tax_code_id' => $this->tax('SR')]];
+        $form = fn ($price, $kind = 'sale') => ['kind' => $kind, 'party_id' => $c->id, 'date' => '2026-11-10', 'due_date' => '2026-12-10', 'payment' => 'credit', 'branch_id' => $this->company->branches()->value('id'), 'lines' => $line($price)];
+
+        \Livewire\Livewire::test($create)->fillForm($form(100))->call('create')->assertHasNoFormErrors();
+        $inv = Invoice::latest('id')->first();
+        $this->assertSame('posted', $inv->status);
+        $this->assertSame($this->entry->id, $inv->posted_by);
+        $this->assertSame('posted', $inv->journalEntry->status);
+
+        \Livewire\Livewire::test(\App\Filament\Admin\Resources\SalesInvoiceResource\Pages\ViewInvoice::class, ['record' => $inv->id])
+            ->assertActionHasUrl('new', \App\Filament\Admin\Resources\SalesInvoiceResource::getUrl('create', ['kind' => 'sale']));
+
+        // Refused (credit limit): nothing is saved and the form stays open; it can still be kept as a draft.
+        $page = \Livewire\Livewire::test($create)->fillForm($form(5000))->call('create')->assertNoRedirect()->assertNotified(__('Rejected'));
+        $this->assertSame(1, Invoice::count());
+        $page->call('createDraft')->assertHasNoFormErrors();
+        $draft = Invoice::latest('id')->first();
+        $this->assertSame('draft', $draft->status);
+
+        // Saving a draft from its edit page posts it too.
+        \Livewire\Livewire::test($edit, ['record' => $draft->id])->fillForm(['lines' => $line(200)])->call('saveDraft')->assertHasNoFormErrors();
+        $this->assertSame('draft', $draft->fresh()->status);
+        \Livewire\Livewire::test($edit, ['record' => $draft->id])->call('save')->assertHasNoFormErrors();
+        $this->assertSame('posted', $draft->fresh()->status);
+        $this->assertEquals(210, $draft->fresh()->total);
+
+        // A quotation is only saved; posted invoices still need the posting permission to be edited or confirmed.
+        \Livewire\Livewire::test($create)->fillForm($form(100, 'quotation'))->call('create')->assertHasNoFormErrors();
+        $this->assertSame('draft', Invoice::where('kind', 'quotation')->first()->status);
+        $this->assertFalse(\App\Filament\Admin\Resources\SalesInvoiceResource::canEdit($inv));
+    }
+
     public function test_customer_form_saves_the_trade_license_with_its_copy(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');

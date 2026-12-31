@@ -5,14 +5,13 @@ namespace App\Filament\Admin\Resources\Base\InvoicePages;
 use App\Exceptions\AccountingException;
 use App\Services\Accounting\InvoiceService;
 use Filament\Actions;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
-use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
 
 abstract class EditInvoice extends EditRecord
 {
     use \App\Filament\Admin\Support\HasRecordPager;
+    use PostsOnSave;
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
@@ -29,17 +28,38 @@ abstract class EditInvoice extends EditRecord
         if (($data['payment'] ?? 'credit') !== 'cash') {
             $data['cash_account_id'] = null;
         }
-        try {
-            $posted = $record->status === 'posted';
-            $record->fill($data);
-
-            return $posted
-                ? app(InvoiceService::class)->amend($record, $lines, auth()->user())
-                : app(InvoiceService::class)->saveDraft($record, $lines, auth()->user());
-        } catch (AccountingException $e) {
-            Notification::make()->danger()->title(__('Rejected'))->body($e->getMessage())->persistent()->send();
-            throw new Halt;
+        $posted = $record->status === 'posted';
+        $record->fill($data);
+        if (! $posted) {
+            return $this->storeInvoice($record, $lines);
         }
+        try {
+            return app(InvoiceService::class)->amend($record, $lines, auth()->user());
+        } catch (AccountingException $e) {
+            $this->rejected($e);
+        }
+    }
+
+    public function saveDraft(): void
+    {
+        $this->asDraft = true;
+        $this->save();
+    }
+
+    protected function getFormActions(): array
+    {
+        $draft = $this->record->status === 'draft';
+
+        return [
+            $draft && ! $this->isOffer() ? $this->getSaveFormAction()->label(__('Save and post')) : $this->getSaveFormAction(),
+            ...($draft ? [$this->draftAction('saveDraft')] : []),
+            $this->getCancelFormAction(),
+        ];
+    }
+
+    protected function getSavedNotificationTitle(): ?string
+    {
+        return $this->postedOnSave ? __('Invoice posted') : parent::getSavedNotificationTitle();
     }
 
     protected function getHeaderActions(): array
