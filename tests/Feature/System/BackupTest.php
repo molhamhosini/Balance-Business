@@ -147,4 +147,40 @@ class BackupTest extends AccountingTestCase
         // numbering starts again
         $this->assertSame('INV-2026-00001', $make('sale', $customer, ['account_id' => $this->acc('4111'), 'description' => 'x', 'quantity' => 1, 'unit_price' => 10])->number);
     }
+
+    public function test_delete_vouchers_command_frees_what_they_paid(): void
+    {
+        $svc = app(\App\Services\Accounting\InvoiceService::class);
+        $this->postedOpening();
+        $customer = app(\App\Services\Accounting\PartyService::class)->create($this->company, ['type' => 'customer', 'name_ar' => 'عميل', 'payment_terms_days' => 30], $this->accountant);
+        $inv = $svc->saveAndPost(new \App\Models\Invoice(['company_id' => $this->company->id, 'branch_id' => $this->company->branches()->value('id'), 'kind' => 'sale', 'payment' => 'credit', 'party_id' => $customer->id, 'date' => '2026-11-05']),
+            [['account_id' => $this->acc('4111'), 'description' => 'x', 'quantity' => 1, 'unit_price' => 100, 'tax_code_id' => $this->tax('SR')]], $this->accountant);
+        $receipt = $svc->registerPayment($inv, ['amount' => '105', 'date' => '2026-11-06', 'cash_account_id' => $this->acc('1121'), 'payment_method' => 'bank_transfer'], $this->accountant, $this->vouchers());
+        $pay = function () {
+            $charge = \App\Models\ProCharge::create(['company_id' => $this->company->id, 'kind' => 'phone_bills', 'date' => '2026-11-07', 'amount' => 50, 'charged_to' => 'company', 'status' => 'unpaid']);
+            app(\App\Services\Pro\ProService::class)->pay($charge, ['paid_on' => '2026-11-07', 'cash_account_id' => $this->acc('1121'), 'payment_method' => 'bank_transfer', 'post' => true], $this->chief);
+
+            return $charge->fresh();
+        };
+        $cancelled = $pay();
+        $this->vouchers()->cancel($cancelled->voucher, $this->chief, 'خطأ');
+        $live = $pay();
+        $this->assertSame('PV-2026-00002', $live->voucher->number);
+
+        // cancelled ones only
+        $this->artisan('app:delete-vouchers', ['--only' => 'cancelled'])->expectsConfirmation('Delete these 1 vouchers with their entries? A backup is taken first.', 'yes')->assertSuccessful();
+        $this->assertEqualsCanonicalizing([$receipt->id, $live->voucher_id], \App\Models\Voucher::pluck('id')->all());
+        $this->assertSame('unpaid', $cancelled->fresh()->status);
+        $this->assertSame('paid', $live->fresh()->status);
+        $this->assertSame(0, \App\Models\JournalEntry::where('type', 'reversal')->count());
+        $this->assertSame('PV-2026-00003', $pay()->voucher->number); // continues after the last one in use
+
+        // all of them
+        $this->artisan('app:delete-vouchers', ['--force' => true])->assertSuccessful();
+        $this->assertSame(0, \App\Models\Voucher::count());
+        $this->assertSame(2, \App\Models\JournalEntry::count()); // the opening entry and the invoice
+        $this->assertSame(10500, $inv->fresh()->openCents());
+        $this->assertSame('unpaid', $live->fresh()->status);
+        $this->assertSame('PV-2026-00001', $pay()->voucher->number);
+    }
 }

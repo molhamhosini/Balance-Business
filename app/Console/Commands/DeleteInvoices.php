@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\DeletesPostedDocuments;
 use App\Models\AuditLog;
 use App\Models\Company;
 use App\Models\Invoice;
-use App\Models\JournalEntry;
 use App\Services\System\BackupService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\DB;
  */
 class DeleteInvoices extends Command
 {
+    use DeletesPostedDocuments;
+
     protected $signature = 'app:delete-invoices
         {--only= : sales or purchases (default: both)}
         {--company= : Only this company (its id)}
@@ -64,30 +66,11 @@ class DeleteInvoices extends Command
             return self::FAILURE;
         }
 
-        try {
-            $name = $backups->create('before-reset', __('Before deleting the invoices'));
-        } catch (\Throwable $e) {
-            $this->error('Backup failed, nothing was deleted: '.$e->getMessage());
-
-            return self::FAILURE;
-        }
-        $this->info('Backup written: storage/app/backups/'.$name);
-
-        try {
-            DB::transaction(function () use ($companies, $invoices, $sides) {
-                foreach ($companies as $c) {
-                    $this->wipe($c, $invoices($c)->pluck('id'), $sides);
-                }
-            });
-        } catch (\Throwable $e) {
-            $this->error('Failed, nothing was deleted: '.$e->getMessage());
-
-            return self::FAILURE;
-        }
-        app('cache')->flush();
-        $this->info('Done. To undo, restore '.$name.' from Configuration > Backups.');
-
-        return self::SUCCESS;
+        return $this->backupThen($backups, __('Before deleting the invoices'), function () use ($companies, $invoices, $sides) {
+            foreach ($companies as $c) {
+                $this->wipe($c, $invoices($c)->pluck('id'), $sides);
+            }
+        });
     }
 
     /** Entries of the invoices: their own, the settlement write-offs, and the reversals of either. */
@@ -97,19 +80,17 @@ class DeleteInvoices extends Command
             ->merge(DB::table('invoices')->whereIn('id', $ids)->whereNotNull('journal_entry_id')->pluck('journal_entry_id'))
             ->merge(DB::table('allocations')->whereIn('invoice_id', $ids)->whereNotNull('journal_entry_id')->pluck('journal_entry_id'));
 
-        return $own->merge(DB::table('journal_entries')->whereIn('reverses_id', $own)->pluck('id'))->unique()->values();
+        return $this->withReversals($own);
     }
 
     private function blocker(Collection $ids): ?string
     {
         $entries = $this->entries($ids);
-        $closed = DB::table('journal_entries as e')->join('fiscal_periods as p', fn ($j) => $j->on('p.company_id', '=', 'e.company_id')->on('p.start_date', '<=', 'e.date')->on('p.end_date', '>=', 'e.date'))
-            ->whereIn('e.id', $entries)->where('p.status', '!=', 'open')->exists();
 
         return match (true) {
             DB::table('invoices')->whereIn('id', $ids)->whereIn('einvoice_status', ['sent', 'accepted'])->exists() => 'some invoices were sent electronically.',
-            $closed => 'some invoices are in a closed period. Reopen it first.',
-            DB::table('bank_statement_lines')->whereIn('journal_line_id', DB::table('journal_lines')->whereIn('journal_entry_id', $entries)->select('id'))->exists() => 'some invoices are matched to a bank statement.',
+            $this->inClosedPeriod($entries) => 'some invoices are in a closed period. Reopen it first.',
+            $this->matchedToBank($entries) => 'some invoices are matched to a bank statement.',
             DB::table('stock_document_lines')->whereIn('invoice_id', $ids)->exists() => 'some invoices are used in a landed cost document.',
             default => null,
         };
@@ -140,12 +121,8 @@ class DeleteInvoices extends Command
         DB::table('invoices')->whereIn('id', $ids)->update(['original_invoice_id' => null, 'journal_entry_id' => null]);
         DB::table('invoices')->whereIn('id', $ids)->delete(); // the lines go with them
         DB::table('invoices')->whereIn('id', $quotations)->where('status', 'converted')->update(['status' => 'sent']);
-        DB::table('journal_entries')->whereIn('id', $entries)->update(['reverses_id' => null, 'reversed_by_id' => null]);
-        DB::table('journal_entries')->whereIn('id', $entries)->delete();
-        foreach ([[$morph, $ids], [(new JournalEntry)->getMorphClass(), $entries]] as [$type, $gone]) {
-            DB::table('record_notes')->where('notable_type', $type)->whereIn('notable_id', $gone)->delete();
-            DB::table('attachments')->where('attachable_type', $type)->whereIn('attachable_id', $gone)->delete();
-        }
+        $this->removeEntries($entries);
+        $this->removeNotes($morph, $ids);
         DB::table('stock_lots')->whereIn('id', $lots)
             ->whereNotExists(fn ($q) => $q->from('stock_moves')->whereColumn('lot_id', 'stock_lots.id'))
             ->whereNotExists(fn ($q) => $q->from('stock_document_lines')->whereColumn('lot_id', 'stock_lots.id'))
