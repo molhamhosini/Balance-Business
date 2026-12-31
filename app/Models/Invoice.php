@@ -54,7 +54,7 @@ class Invoice extends Model
             }
         });
         static::deleting(function (Invoice $i) {
-            if (($i->getOriginal('status') ?? 'draft') !== 'draft') {
+            if (! $i->isQuotation() && ($i->getOriginal('status') ?? 'draft') !== 'draft') {
                 throw new AccountingException(__('A posted invoice cannot be deleted.'));
             }
         });

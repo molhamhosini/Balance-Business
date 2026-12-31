@@ -1799,5 +1799,7 @@
     "Save and post": "حفظ وترحيل",
     "Save, post and add another": "حفظ وترحيل وإضافة أخرى",
     "Save and add another": "حفظ وإضافة أخرى",
-    "Save": "حفظ"
+    "Save": "حفظ",
+    ":n will be deleted for good.": "سيُحذف :n نهائيًا.",
+    "An invoice was made from this document. Delete or cancel the invoice first.": "أُنشئت فاتورة من هذا المستند. احذف الفاتورة أو ألغِها أولًا."
 }
