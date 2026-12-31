@@ -191,9 +191,15 @@ class InvoiceService
         }
     }
 
-    public function post(Invoice $inv, User $user): Invoice
+    /** Enter an invoice and post it in one step; if posting is refused nothing is saved. Whoever may enter invoices may do this. */
+    public function saveAndPost(Invoice $inv, array $lines, User $user): Invoice
     {
-        $this->posting->authorize($user, Perm::INVOICES_POST);
+        return DB::transaction(fn () => $this->post($this->saveDraft($inv, $lines, $user), $user, onEntry: true));
+    }
+
+    public function post(Invoice $inv, User $user, bool $onEntry = false): Invoice
+    {
+        $this->posting->authorize($user, $onEntry ? Perm::INVOICES_DRAFT : Perm::INVOICES_POST);
         $this->warnings = [];
 
         return DB::transaction(function () use ($inv, $user) {

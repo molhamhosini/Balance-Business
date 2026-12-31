@@ -1794,5 +1794,10 @@
     "Choose the account it was paid from.": "اختر الحساب الذي دُفع منه.",
     "The account it was paid from must differ from the asset account.": "يجب أن يختلف الحساب الذي دُفع منه عن حساب الأصل.",
     "Choose the supplier.": "اختر المورد.",
-    "Purchase of fixed asset": "شراء أصل ثابت"
+    "Purchase of fixed asset": "شراء أصل ثابت",
+    "Save as draft": "حفظ كمسودة",
+    "Save and post": "حفظ وترحيل",
+    "Save, post and add another": "حفظ وترحيل وإضافة أخرى",
+    "Save and add another": "حفظ وإضافة أخرى",
+    "Save": "حفظ"
 }
