@@ -101,4 +101,50 @@ class BackupTest extends AccountingTestCase
         // the restore ran DDL (implicit commit): rebuild the test database for the next tests
         RefreshDatabaseState::$migrated = false;
     }
+
+    public function test_delete_invoices_command_removes_only_the_invoices(): void
+    {
+        $svc = app(\App\Services\Accounting\InvoiceService::class);
+        $parties = app(\App\Services\Accounting\PartyService::class);
+        $branch = $this->company->branches()->value('id');
+        $this->postedOpening();
+        $customer = $parties->create($this->company, ['type' => 'customer', 'name_ar' => 'عميل', 'payment_terms_days' => 30], $this->accountant);
+        $supplier = $parties->create($this->company, ['type' => 'supplier', 'name_ar' => 'مورد', 'payment_terms_days' => 30], $this->accountant);
+        $item = \App\Models\Item::create(['company_id' => $this->company->id, 'code' => 'P1', 'name_ar' => 'صنف', 'unit' => 'كغ', 'track_lots' => true, 'shelf_life_days' => 20,
+            'inventory_account_id' => $this->acc('1146'), 'cogs_account_id' => $this->acc('5111'), 'sales_account_id' => $this->acc('4117'), 'tax_code_id' => $this->tax('SR')]);
+        $make = fn (string $kind, $party, array $line, array $a = []) => $svc->saveAndPost(new \App\Models\Invoice($a + ['company_id' => $this->company->id, 'branch_id' => $branch, 'kind' => $kind, 'payment' => 'credit', 'party_id' => $party->id, 'date' => '2026-11-05']), [$line], $this->accountant);
+        $make('purchase', $supplier, ['item_id' => $item->id, 'quantity' => '10', 'unit_price' => '20']);
+        $sale = $make('sale', $customer, ['item_id' => $item->id, 'quantity' => '4', 'unit_price' => '50']);
+        $svc->post($svc->makeReturn($sale, $this->accountant), $this->accountant);
+        $cancelled = $make('sale', $customer, ['item_id' => $item->id, 'quantity' => '1', 'unit_price' => '50']);
+        $svc->cancel($cancelled, $this->chief, 'خطأ');
+        $paid = $make('sale', $customer, ['item_id' => $item->id, 'quantity' => '1', 'unit_price' => '100']);
+        $voucher = $svc->registerPayment($paid, ['amount' => '105', 'date' => '2026-11-06', 'cash_account_id' => $this->acc('1121'), 'payment_method' => 'bank_transfer'], $this->accountant, $this->vouchers());
+        $quotation = $svc->saveDraft(new \App\Models\Invoice(['company_id' => $this->company->id, 'branch_id' => $branch, 'kind' => 'quotation', 'payment' => 'credit', 'party_id' => $customer->id, 'date' => '2026-11-05']), [['item_id' => $item->id, 'quantity' => '1', 'unit_price' => '50']], $this->accountant);
+        $svc->convertQuotation($quotation, $this->accountant);
+
+        // Purchases alone would leave the sales without stock: refused, nothing deleted.
+        $before = \App\Models\Invoice::count();
+        $this->artisan('app:delete-invoices', ['--only' => 'purchases', '--force' => true])->assertFailed();
+        $this->assertSame($before, \App\Models\Invoice::count());
+
+        $this->artisan('app:delete-invoices')->expectsConfirmation('Delete these invoices with their entries and stock moves? A backup is taken first.', 'no')->assertFailed();
+        $this->assertSame($before, \App\Models\Invoice::count());
+
+        $this->artisan('app:delete-invoices')->expectsConfirmation('Delete these invoices with their entries and stock moves? A backup is taken first.', 'yes')->assertSuccessful();
+        $this->assertSame([$quotation->id], \App\Models\Invoice::pluck('id')->all());
+        $this->assertSame('sent', $quotation->fresh()->status);
+        $this->assertSame(0, \App\Models\StockMove::count());
+        $this->assertSame(0, \App\Models\StockLot::count());
+        $this->assertSame(0, \App\Models\Allocation::count());
+        $this->assertEquals(0, $item->fresh()->qty_on_hand);
+        $this->assertEquals(0, $item->fresh()->stock_value);
+        // only the opening entry and the payment are left, and the payment is now an advance of the customer
+        $this->assertSame('posted', $voucher->fresh()->status);
+        $this->assertSame(2, \App\Models\JournalEntry::count());
+        $this->assertSame(-10500, $customer->fresh()->balance());
+        $this->assertEquals(0, $supplier->fresh()->balance());
+        // numbering starts again
+        $this->assertSame('INV-2026-00001', $make('sale', $customer, ['account_id' => $this->acc('4111'), 'description' => 'x', 'quantity' => 1, 'unit_price' => 10])->number);
+    }
 }
